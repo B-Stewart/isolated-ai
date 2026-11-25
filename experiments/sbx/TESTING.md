@@ -1,11 +1,16 @@
 # SBX field-test checklist
 
-Status: **not run in SBX**. Local Docker builds and offline checks are recorded
+Status: **plain SBX creation, guest identity, parsed configuration, host-managed
+OAuth import, initial inference, and OAuth restart persistence passed;
+refresh and remaining gates pending**.
+Local Docker builds and offline checks are recorded
 in [README.md](README.md#verification); they do not establish sandbox behavior.
 The Windows KVM fix is reported installed on the affected AMD host. Native WSL2
 field tests can proceed once the host-readiness checks below pass. The previous
 blocker is tracked in [WSL #41917](https://github.com/microsoft/WSL/issues/41917).
 Use the [WSL2 walkthrough](README.md#wsl2-host-setup) for setup commands.
+
+Track dated progress and observed results in [TESTING-LOG.md](TESTING-LOG.md).
 
 Record the date, Windows build, WSL/kernel version, SBX version, image digests,
 and result for each gate. Keep credentials, transcripts, and diagnostic logs
@@ -20,9 +25,15 @@ private. Leave unchecked items pending rather than treating builds as substitute
   confirm `grep -m1 -w svm /proc/cpuinfo` returns the virtualization flag.
 - [ ] Install/check Linux `sbx` using Docker's current installation guide;
   record `sbx version`. Docker Desktop working is not a replacement for KVM.
-- [ ] Publish the shared base to a registry reachable by the SBX builder and
-  record its immutable digest. Local Docker tags and `sbx template load` are
-  not the v3 kit distribution path. No images have been published by this scaffold.
+- [ ] Initialize and record the host-global SBX network preset before creation
+  (`sbx policy init balanced` for this walkthrough).
+- [ ] Prepare [self-contained local kit contexts](README.md#local-source-testing-no-publishing)
+  and record their directory and source commit, or publish the shared base to a
+  registry reachable by the SBX builder and record its immutable digest. Local
+  Docker tags and `sbx template load` are not the v3 kit distribution path.
+- [ ] For local source builds, select an OCI-capable Buildx builder (the documented
+  `docker-container` driver) in the shell running SBX. A successful `--load`
+  build with the classic `docker` driver does not satisfy this requirement.
 
 Stop here if KVM is still unavailable. A Windows-native SBX test would be a
 separate environment result.
@@ -30,8 +41,9 @@ separate environment result.
 ## 2. Plans, creation, and isolation
 
 Use disposable project clones outside this trusted configuration checkout.
-Follow the [launch commands](README.md#launch-and-lifecycle), supplying both
-`workspace` and the registry-accessible `base_image`. Use different sandbox names
+Follow the [local source commands](README.md#local-source-testing-no-publishing),
+supplying `workspace`, or the [registry-backed launch commands](README.md#launch-and-lifecycle),
+supplying both `workspace` and the registry-accessible `base_image`. Use different sandbox names
 and separate clones for the plain and OMO profiles.
 
 - [ ] `sbx env plan` accepts each profile and resolves the intended workload,
@@ -49,6 +61,10 @@ and separate clones for the plain and OMO profiles.
   generated JSON would miss fields silently dropped by OpenCode.
 - [ ] In the OMO guest, confirm those same integrations remain present and only
   this composition includes OMO's plugin, package, and sidecar configuration.
+- [ ] Inspect the launcher's `plugin list` and `debug agents` after runtime
+  initialization. OMO must register orchestrator, oracle, explorer, designer,
+  and fixer with the intended models; a parsed plugin path alone is insufficient.
+  Confirm the TUI opens with the OMO integration and no plugin-load errors.
 - [ ] Re-launching the agent produces the same generated configuration without
   permission errors. Changing compositions uses a new/recreated sandbox, not a
   claim that reattaching hot-swaps installed kits.
@@ -83,18 +99,25 @@ and separate clones for the plain and OMO profiles.
   a failed package install must fail the command. CLI installation alone does
   not satisfy this gate. Record the downloaded browser's version.
 
-## 4. Credentials and optional paid agent tests
+## 4. Subscription sign-in and optional agent tests
 
-- [ ] Select intended provider/model settings and approve the kit's credential
-  request. Verify proxy-managed authentication without printing keys or copying
-  them into configuration/source files.
-- [ ] **Only after opting into provider charges**, perform one small plain-agent
-  request and confirm ordinary approval behavior is retained.
+- [ ] Complete [host-managed OpenAI OAuth](README.md#openai-subscription-sign-in)
+  with `sbx secret set openai --oauth` before creation. Confirm the intended
+  ChatGPT account and approve the required runtime credential binding.
+- [ ] Use a regenerated bundle and new sandbox name for the OAuth workload.
+  The launcher's `auth list` shows `Sandbox OpenAI`; a repeated launch does not
+  duplicate the connection. Keep tokens and login codes out of test logs.
+  Do not run guest `auth login` or export real credentials for diagnostics.
+- [ ] **Only after opting into subscription usage**, perform one small plain-agent
+  request and confirm ordinary approval behavior is retained. Verify the request
+  uses the subscription connection; stored credentials alone do not prove routing.
+- [ ] Verify continued inference after token expiry/refresh through SBX's proxy;
+  do not equate successful initial authentication with working refresh.
 - [ ] Check OMO's compatibility with the pinned OpenCode version and inspect its
-  effective models. The kit explicitly selects `anthropic/claude-sonnet-4-6`
+  effective models. The kit explicitly selects `openai/gpt-6-astra-ultrafast`
   for built-in agents; verify that it loaded and project overrides have not
   changed the provider/model. Model selection alone does not prove compatibility.
-- [ ] **Only after opting into additional charges**, perform one bounded OMO
+- [ ] **Only after opting into additional subscription usage**, perform one bounded OMO
   delegation and verify the intended specialist, provider/model, MCPs, and skills.
 
 ## 5. Persistence and removal
@@ -108,7 +131,7 @@ and separate clones for the plain and OMO profiles.
   this test.
 
 Acceptance requires the applicable gates above plus a recorded explanation for
-any deliberate skips. Browser and paid-agent gates can remain explicitly pending
+any deliberate skips. Browser and agent-inference gates can remain explicitly pending
 if those features are not yet being adopted.
 
 ## Run record
@@ -122,7 +145,7 @@ until an actual SBX run establishes the result.
 | Date and repository commit | |
 | Windows build; WSL/kernel; SBX version | |
 | Profile, sandbox name, disposable workspace | |
-| Shared base digest and kit source commit | |
+| Local bundle directory and source commit, or shared base digest and kit source commit | |
 | KVM and workspace access | |
 | Plan, creation, and isolation | |
 | Shell modes and project/tooling Node | |

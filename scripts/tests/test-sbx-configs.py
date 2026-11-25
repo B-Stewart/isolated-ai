@@ -5,6 +5,7 @@ from pathlib import Path
 import json
 import os
 import re
+import runpy
 import shutil
 import subprocess
 import tempfile
@@ -32,6 +33,36 @@ def load_yaml(path):
 
 
 class SandboxConfigTests(unittest.TestCase):
+    def test_local_bundle_is_self_contained_and_preserves_compositions(self):
+        prepare = runpy.run_path(str(SBX / "prepare-local.py"))["prepare"]
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp)
+            prepare(output)
+            for profile_path in PROFILES.values():
+                original = load_yaml(profile_path)
+                bundled = load_yaml(output / "profiles" / profile_path.name)
+                self.assertEqual(set(bundled["args"]), {"workspace"})
+                self.assertEqual(bundled["sandboxOptions"], original["sandboxOptions"])
+                self.assertEqual([k["source"] for k in bundled["kits"]],
+                                 [k["source"] for k in original["kits"]])
+                for kit in bundled["kits"]:
+                    self.assertNotIn("base_image", kit.get("args", {}))
+                    directory = (output / "profiles" / kit["source"]).resolve()
+                    descriptor = directory / f"{directory.name}.yaml"
+                    self.assertEqual(load_yaml(descriptor)["schemaVersion"], "3")
+                    self.assertTrue(descriptor.read_text().startswith("# syntax=docker/sandbox-kit:3\n"))
+                    dockerfile = descriptor.with_suffix(".dockerfile").read_text()
+                    self.assertNotIn("BASE_IMAGE", dockerfile)
+                    if directory.name != "skills":
+                        self.assertIn("FROM debian:bookworm-slim AS isoai-local-base", dockerfile)
+                        self.assertIn("FROM isoai-local-base", dockerfile)
+                        self.assertEqual((directory / "base/install-base.sh").read_bytes(),
+                                         (SBX / "base/install-base.sh").read_bytes())
+                        self.assertEqual((directory / "runtime/launch-opencode").read_bytes(),
+                                         (SBX / "runtime/launch-opencode").read_bytes())
+            # The checked-in profiles retain the published-base override.
+            self.assertIn("base_image", load_yaml(PROFILES["plain"])["args"])
+
     def test_profiles_select_v3_scaffold_and_explicit_workspace(self):
         self.assertEqual(set(PROFILES), {"plain", "omo"})
         expected = EXPECTED_MIXINS
@@ -83,8 +114,31 @@ class SandboxConfigTests(unittest.TestCase):
         self.assertTrue(descriptor_path.read_text().splitlines()[0].startswith("# syntax=docker/sandbox-kit:3"))
         self.assertIn("/opt/isoai/runtime/launch-opencode", dockerfile.read_text())
         self.assertIn("com.docker.sandbox/sbx@1", {item["type"] for item in opencode["capabilities"]})
-        self.assertIn("api.anthropic.com", json.dumps(opencode))
-        self.assertIn("ANTHROPIC_API_KEY", json.dumps(opencode))
+        self.assertIn("auth.openai.com:443", json.dumps(opencode))
+        self.assertIn("chatgpt.com:443", json.dumps(opencode))
+        self.assertNotIn("api.anthropic.com", json.dumps(opencode))
+        credentials = [item for item in opencode["capabilities"]
+                       if item["type"] == "com.docker.sandbox/credential@1"]
+        self.assertEqual(len(credentials), 1)
+        credential = credentials[0]
+        self.assertFalse(credential.get("optional", False))
+        self.assertEqual(credential["config"]["service"], "openai")
+        self.assertEqual(credential["config"]["phase"], "runtime")
+        self.assertNotIn("apiKey", credential["config"])
+        oauth = credential["config"]["oauth"]
+        self.assertFalse(oauth.get("passthrough", False))
+        self.assertEqual(oauth["resourceHosts"], ["chatgpt.com"])
+        self.assertEqual(oauth["tokenEndpoint"], {"host": "auth.openai.com", "path": "/oauth/token"})
+        self.assertEqual(oauth["sentinels"], {
+            "accessToken": "oai-oat01-proxy-managed", "refreshToken": "oai-ort01-proxy-managed",
+        })
+        self.assertEqual(oauth["credentialFile"], {
+            "path": "~/.local/share/opencode/sbx-openai.json",
+            "structure": {"openai": {
+                "type": "oauth", "access": "{{.AccessToken}}",
+                "refresh": "{{.RefreshToken}}", "expires": "{{.ExpiresAt}}",
+            }},
+        })
         self.assertNotIn("workload", opencode)
         self.assertNotIn("credentials", opencode)
         self.assertTrue(dockerfile.is_file())
@@ -159,6 +213,7 @@ class SandboxConfigTests(unittest.TestCase):
 
     def test_omo_models_use_the_workloads_configured_provider(self):
         workload = json.loads((WORKLOADS / "opencode/files/fragments/10-opencode.json").read_text())
+        self.assertTrue(workload["model"].startswith("openai/"))
         omo = json.loads((MIXINS / "omo/files/oh-my-opencode-slim.json").read_text())
         self.assertEqual(set(omo["agents"]), {
             "orchestrator", "oracle", "explorer", "designer", "fixer", "observer", "council", "councillor",

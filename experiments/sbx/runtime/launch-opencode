@@ -5,4 +5,5 @@ omo_config=/opt/isoai/mixins/omo/oh-my-opencode-slim.json
 if [ -f "$omo_config" ]; then
     install -m 0600 "$omo_config" "$HOME/.config/opencode/oh-my-opencode-slim.json"
 fi
+/opt/isoai/opencode/import-sbx-oauth
 exec /opt/isoai/opencode/bin/opencode "$@"

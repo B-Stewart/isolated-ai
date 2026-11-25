@@ -6,9 +6,13 @@ This does not validate SBX's composition engine, mounts, or network policy.
 """
 
 import json
+import os
 import subprocess
 import unittest
 import uuid
+
+
+IMAGE_PREFIX = os.environ.get("SBX_TEST_IMAGE_PREFIX", "local/isoai-sbx-")
 
 
 def docker(*args, **kwargs):
@@ -27,13 +31,13 @@ class SandboxImageTests(unittest.TestCase):
         cls.addClassCleanup(cls.remove_images)
         kits = ("opencode", "mcp-context7", "mcp-codegraph", "skills", "browser", "omo")
         for kit in kits:
-            docker("image", "inspect", f"local/isoai-sbx-{kit}:scaffold")
-        recipe = "FROM local/isoai-sbx-opencode:scaffold\n"
+            docker("image", "inspect", f"{IMAGE_PREFIX}{kit}:scaffold")
+        recipe = f"FROM {IMAGE_PREFIX}opencode:scaffold\n"
         for kit in kits[1:-1]:
-            recipe += f"COPY --from=local/isoai-sbx-{kit}:scaffold / /\n"
+            recipe += f"COPY --from={IMAGE_PREFIX}{kit}:scaffold / /\n"
         docker("build", "--network", "none", "-t", cls.images["plain"], "-", input=recipe)
         docker("build", "--network", "none", "-t", cls.images["omo"], "-", input=(
-            f"FROM {cls.images['plain']}\nCOPY --from=local/isoai-sbx-omo:scaffold / /\n"))
+            f"FROM {cls.images['plain']}\nCOPY --from={IMAGE_PREFIX}omo:scaffold / /\n"))
 
     @classmethod
     def remove_images(cls):
@@ -87,6 +91,48 @@ class SandboxImageTests(unittest.TestCase):
                 self.assertEqual(result["sidecar"], variant == "omo")
                 self.assertEqual(result["package"], variant == "omo")
 
+    def test_omo_registers_runtime_agents_only_in_omo_profile(self):
+        expected_agents = {"orchestrator", "oracle", "explorer", "designer", "fixer"}
+        for variant, image in self.images.items():
+            with self.subTest(profile=variant):
+                agent = "orchestrator" if variant == "omo" else "build"
+                result = json.loads(self.guest(image, f"""
+                    git init -q /workspace
+                    # Start the real runtime but stop before inference at model selection.
+                    status=0
+                    timeout 30 /opt/isoai/runtime/launch-opencode run \
+                        --agent {agent} --model openai/isoai-smoke-unavailable 'Reply OK' \
+                        >/tmp/run.out 2>/tmp/run.err || status=$?
+                    if [ "$status" -eq 0 ] || [ "$status" -eq 124 ]; then
+                        cat /tmp/run.out /tmp/run.err >&2
+                        exit 1
+                    fi
+                    if ! grep -q 'Model unavailable: openai/isoai-smoke-unavailable' /tmp/run.err; then
+                        cat /tmp/run.out /tmp/run.err >&2
+                        exit 1
+                    fi
+                    opencode debug agents > /tmp/agents.json
+                    opencode plugin list > /tmp/plugins.txt
+                    tooling-node -e '
+                        const fs = require("node:fs");
+                        console.log(JSON.stringify({{
+                            agents: JSON.parse(fs.readFileSync("/tmp/agents.json", "utf8")),
+                            plugins: fs.readFileSync("/tmp/plugins.txt", "utf8"),
+                            model: JSON.parse(fs.readFileSync(process.env.HOME + "/.config/opencode/opencode.json", "utf8")).model
+                        }}));
+                    '
+                """))
+                agents = {agent["id"]: agent for agent in result["agents"]}
+                if variant == "omo":
+                    self.assertTrue(expected_agents <= agents.keys())
+                    self.assertIn("oh-my-opencode-slim", result["plugins"])
+                    provider, model = result["model"].split("/", 1)
+                    for name in expected_agents:
+                        self.assertEqual(agents[name]["model"], {"providerID": provider, "id": model})
+                else:
+                    self.assertTrue(expected_agents.isdisjoint(agents))
+                    self.assertNotIn("oh-my-opencode-slim", result["plugins"])
+
     def test_project_node_does_not_replace_tooling_node(self):
         self.guest(self.images["plain"], """
             mkdir -p /tmp/project /opt/isoai/mise/installs/node/0.0.0/bin
@@ -106,6 +152,42 @@ class SandboxImageTests(unittest.TestCase):
                     agent-browser --version
                 '
             done
+        """)
+
+    def test_sbx_oauth_import_into_existing_database_is_idempotent(self):
+        for variant, image in self.images.items():
+            with self.subTest(profile=variant):
+                result = json.loads(self.guest(image, """
+                    opencode auth list --standalone >/dev/null
+                    cat > "$HOME/.local/share/opencode/sbx-openai.json" <<'EOF'
+{"openai":{"type":"oauth","access":"oai-oat01-proxy-managed","refresh":"oai-ort01-proxy-managed","expires":4102444800000}}
+EOF
+                    /opt/isoai/runtime/launch-opencode debug config >/dev/null
+                    /opt/isoai/runtime/launch-opencode debug config >/dev/null
+                    opencode auth export --standalone
+                """))
+                self.assertEqual(len(result), 1)
+                credential = result[0]
+                self.assertEqual(credential["id"], "sbx-openai")
+                self.assertEqual(credential["integrationID"], "openai")
+                self.assertTrue(credential["active"])
+                self.assertEqual(credential["value"], {
+                    "type": "oauth", "methodID": "chatgpt-browser",
+                    "access": "oai-oat01-proxy-managed",
+                    "refresh": "oai-ort01-proxy-managed", "expires": 4102444800000,
+                })
+
+    def test_sbx_oauth_import_rejects_non_sentinel_credentials(self):
+        self.guest(self.images["plain"], """
+            cat > "$HOME/.local/share/opencode/sbx-openai.json" <<'EOF'
+{"openai":{"type":"oauth","access":"synthetic-unmanaged-token","refresh":"synthetic-unmanaged-refresh","expires":4102444800000}}
+EOF
+            if /opt/isoai/runtime/launch-opencode debug config >/tmp/result 2>/tmp/error; then
+                echo 'Unexpectedly accepted unmanaged credentials' >&2
+                exit 1
+            fi
+            grep -q 'Expected SBX-managed OpenAI OAuth sentinels' /tmp/error
+            test "$(opencode auth export --standalone)" = '[]'
         """)
 
 

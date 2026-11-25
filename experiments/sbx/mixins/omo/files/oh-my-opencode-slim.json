@@ -3,13 +3,13 @@
   "multiplexer": {"type": "none"},
   "disabled_mcps": ["context7", "gh_grep"],
   "agents": {
-    "orchestrator": {"model": "anthropic/claude-sonnet-4-6"},
-    "oracle": {"model": "anthropic/claude-sonnet-4-6"},
-    "explorer": {"model": "anthropic/claude-sonnet-4-6"},
-    "designer": {"model": "anthropic/claude-sonnet-4-6"},
-    "fixer": {"model": "anthropic/claude-sonnet-4-6"},
-    "observer": {"model": "anthropic/claude-sonnet-4-6"},
-    "council": {"model": "anthropic/claude-sonnet-4-6"},
-    "councillor": {"model": "anthropic/claude-sonnet-4-6"}
+    "orchestrator": {"model": "openai/gpt-6-astra-ultrafast"},
+    "oracle": {"model": "openai/gpt-6-astra-ultrafast"},
+    "explorer": {"model": "openai/gpt-6-astra-ultrafast"},
+    "designer": {"model": "openai/gpt-6-astra-ultrafast"},
+    "fixer": {"model": "openai/gpt-6-astra-ultrafast"},
+    "observer": {"model": "openai/gpt-6-astra-ultrafast"},
+    "council": {"model": "openai/gpt-6-astra-ultrafast"},
+    "councillor": {"model": "openai/gpt-6-astra-ultrafast"}
   }
 }

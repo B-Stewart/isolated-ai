@@ -5,6 +5,8 @@ COPY install.sh /tmp/install-opencode.sh
 RUN HOME=/tmp/isoai-opencode-install /bin/bash /tmp/install-opencode.sh \
     && rm -rf /tmp/isoai-opencode-install /tmp/install-opencode.sh
 COPY files/fragments/10-opencode.json /opt/isoai/opencode/fragments.d/10-opencode.json
+COPY --chmod=0755 files/import-sbx-oauth.sh /opt/isoai/opencode/import-sbx-oauth
 USER agent
+RUN mkdir -p "$HOME/.local/share/opencode"
 ENTRYPOINT ["/opt/isoai/runtime/launch-opencode"]
 CMD []

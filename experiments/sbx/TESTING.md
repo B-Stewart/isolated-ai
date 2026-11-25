@@ -134,6 +134,23 @@ Acceptance requires the applicable gates above plus a recorded explanation for
 any deliberate skips. Browser and agent-inference gates can remain explicitly pending
 if those features are not yet being adopted.
 
+## Launcher integration
+
+On the SBX host, follow the [launcher setup](../../README.md#experimental-docker-sandboxes).
+Use a new disposable clone of a representative project, outside the trusted kit
+checkout. Run each launcher command from that same clone root:
+
+1. Run `isoai sbx --profile opencode` (or `opencode-omo`). Review the workspace
+   and kits in the plan, then confirm OpenCode opens. Record the sandbox name.
+2. Make a small tracked-source edit in the guest. Run the project's documented
+   build and tests there, recording commands/results and any missing destinations.
+3. Compare `isoai sbx -- git diff` with host `git diff`; expect the same edit.
+4. Run `isoai sbx stop`, then `isoai sbx`. Confirm the same sandbox resumes,
+   the edit remains, and the launcher does not prepare new kits or create again.
+
+This test does not establish OAuth refresh after expiry or workspace survival
+after removal. Keep the existing field-test sandboxes intact.
+
 ## Run record
 
 Copy this table into your private test notes for each profile. Record failures

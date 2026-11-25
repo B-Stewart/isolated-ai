@@ -1,0 +1,96 @@
+"""Exercise the installed launcher with real kit preparation and a recording SBX CLI."""
+
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class LauncherTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name)
+        self.workspace = self.home / "project with spaces"
+        self.workspace.mkdir()
+        self.bin = self.home / "bin"
+        self.bin.mkdir()
+        for file in ("isoai", "isoai-sbx.py"):
+            shutil.copy2(ROOT / "scripts" / file, self.bin)
+        self.config = self.home / ".config/isoai/sbx-source"
+        self.config.parent.mkdir(parents=True)
+        self.config.write_text(str(ROOT) + "\n")
+        self.log = self.home / "calls"
+        self.log.touch()
+        sbx = self.bin / "sbx"
+        sbx.write_text('''#!/usr/bin/env python3
+import json, os, sys
+with open(os.environ['LOG'], 'a') as log:
+    print(json.dumps([os.environ['BUILDX_BUILDER'], *sys.argv[1:]]), file=log)
+if os.environ.get('FAIL') in sys.argv[1:3]: sys.exit(37)
+''')
+        sbx.chmod(0o700)
+
+    def launch(self, *args, fail="", status=0):
+        env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}", HOME=str(self.home),
+                   LOG=str(self.log), FAIL=fail, BUILDX_BUILDER="wrong")
+        result = subprocess.run([self.bin / "isoai", "sbx", *args], cwd=self.workspace, env=env,
+                                stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertEqual(result.returncode, status, result.stderr)
+        return result.stderr
+
+    def calls(self):
+        return [json.loads(line) for line in self.log.read_text().splitlines()]
+
+    def test_full_lifecycle_from_installed_copy(self):
+        self.launch("--profile", "opencode-omo")
+        plan, create, run = self.calls()
+        options = plan[3:]
+        self.assertEqual(plan[:3], ["sbx-local", "env", "plan"])
+        self.assertEqual(options[:3], ["--env-arg", f"workspace={self.workspace}", "--name"])
+        name, profile = options[3:]
+        self.assertEqual(Path(profile).name, "opencode-omo.yaml")
+        self.assertTrue(Path(profile).is_relative_to(self.home / ".local/state/isoai/sbx"))
+        self.assertTrue(Path(profile).is_file())
+        self.assertEqual(create, ["sbx-local", "env", "create", *options])
+        self.assertEqual(run, ["sbx-local", "env", "run", *options])
+        self.config.unlink()  # Resume must not need or regenerate the source checkout.
+        self.launch("stop")
+        self.launch()
+        self.launch("--", "a b", "--profile", "", "*", fail="exec", status=37)
+        self.assertEqual(self.calls()[3:], [["sbx-local", "stop", name], run,
+                         ["sbx-local", "env", "exec", "-i", *options, "--", "a b", "--profile", "", "*"]])
+        self.assertIn("already uses opencode-omo", self.launch("--profile", "opencode", status=1))
+        Path(profile).unlink()
+        self.assertIn("saved profile missing", self.launch(status=1))
+        self.assertEqual(len(self.calls()), 6)
+        self.assertEqual(list(self.workspace.iterdir()), [])
+        self.assertFalse((self.home / ".agents").exists())
+
+    def test_failed_provisioning_retries_same_snapshot(self):
+        self.launch("--profile", "opencode", fail="plan", status=37)
+        self.config.unlink()
+        self.launch(fail="create", status=37)
+        self.launch()
+        calls = self.calls()
+        self.assertEqual([c[2] for c in calls], ["plan", "plan", "create", "plan", "create", "run"])
+        self.assertTrue(all(c[3:] == calls[0][3:] for c in calls))
+
+    def test_rejected_invocations_do_not_provision(self):
+        self.launch("stop", status=1)
+        self.launch(status=1)  # No implicit profile in a noninteractive shell.
+        for args in [("--",), ("--docker",), ("--image", "gd"), ("--profile", "unknown"), ("stop", "--", "ls")]:
+            self.launch(*args, status=2)
+        self.config.write_text(str(self.workspace))
+        self.assertIn("overlaps", self.launch("--profile", "opencode", status=1))
+        self.assertEqual(self.calls(), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

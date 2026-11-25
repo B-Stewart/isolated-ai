@@ -1,8 +1,9 @@
 # Composable Docker Sandboxes experiment
 
 This v3 scaffold replaces the unused v2 adapters over `agentic-base`. It does
-not change the root images, `isoai`, or Dev Containers. It targets Linux amd64
-guests; SBX execution and agent/plugin compatibility still require validation.
+not change the root images or Dev Containers. It targets Linux amd64 guests.
+For the host launcher and remembered workspaces, see
+[using `isoai sbx`](../../README.md#experimental-docker-sandboxes).
 
 For a first local run on patched WSL2, follow [host setup](#wsl2-host-setup),
 then [local source testing](#local-source-testing-no-publishing). Record results in the

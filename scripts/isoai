@@ -6,11 +6,23 @@ usage() {
   printf 'Usage: isoai [help|--help|-h]\n'
   printf '       isoai [--code|-c] [--docker|-d] [--image gd|-i gd] [-- <command> [args...]]\n'
   printf '       isoai [--code|-c] [--docker|-d] [--image=gd|-i=gd] [-- <command> [args...]]\n'
+  printf '       isoai sbx [--profile {opencode,opencode-omo}] [-- <command> [args...]]\n'
+  printf '       isoai sbx stop\n'
   printf '\n'
   printf 'Launches an isolated-ai container (default image: braydens/agentic-base:latest).\n'
   printf 'The only supported image selector is gd (braydens/agentic-gamedev:latest).\n'
   printf '%s\n' '--code opens VS Code; --docker grants access to the host Docker socket; a command after -- runs in the container.'
 }
+
+if [[ ${1:-} == sbx ]]; then
+  shift
+  helper=$(dirname -- "${BASH_SOURCE[0]}")/isoai-sbx.py
+  if [[ ! -f $helper ]]; then
+    printf 'isoai: install isoai-sbx.py next to the launcher for SBX support\n' >&2
+    exit 1
+  fi
+  exec python3 -I "$helper" "$@"
+fi
 
 launch_code=false
 docker_access=false

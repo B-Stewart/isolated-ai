@@ -56,6 +56,7 @@ of this document.
 | OMO parent kit-skill loading | PASS | Orchestrator loaded both starter skills from `/opt/isoai/mixins/skills/`. |
 | OMO Explorer skill access | ACCEPTED RESTRICTION | User accepts the current test coverage and default `skill/*: deny`; no Explorer skill grant added. Parent skill loading passed. |
 | Stop/restart persistence and removal | RESTART PASS; REMOVAL PENDING | Both profiles retained authentication and inference across restart. Workspace-preserving removal/recreation remains untested. |
+| `isoai sbx` launcher integration | OFFLINE PASS; HOST PENDING | Installed-copy tests prepared real snapshots with a recording CLI and verified create/reuse, guest command arguments, stop, profile mismatch, and failed provisioning. [Real-repo host test](TESTING.md#launcher-integration) pending. |
 
 ## 2026-11-20 — Initial host readiness
 
@@ -905,3 +906,20 @@ delegated Context7 access passed; child skill loading is deliberately restricted
 not a failed installation or an outstanding fix. Further skill-access testing
 is paused. Other pending field-test gates, including OAuth refresh after expiry,
 remain separate and are not marked passed by this decision.
+
+### 2026-11-25 — `isoai sbx` launcher handoff
+
+The operator selects `opencode` or `opencode-omo` from the trusted `isolated-ai`
+checkout. Each physical workspace has one remembered sandbox and a host-local
+kit snapshot. Bare `isoai` retains its Docker workflow.
+
+Development-container verification passed: three launcher tests with real kit
+preparation and a fake SBX CLI, eight SBX structure checks, three assembly
+tests, and the root Docker launcher, installer, and SSH-helper regressions.
+
+**Resume on the WSL host:** follow the [launcher setup](../../README.md#experimental-docker-sandboxes),
+then run the [real-repository acceptance test](TESTING.md#launcher-integration)
+from a fresh disposable clone. Record the chosen profile and sandbox name,
+build/test results, host/guest Git diff comparison, and stop/resume result here.
+Keep the existing field-test sandboxes for follow-up; OAuth refresh after expiry
+and workspace-preserving removal/recreation are separate pending checks.

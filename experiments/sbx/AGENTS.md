@@ -1,7 +1,8 @@
 # SBX experiments
 
 Read [README.md](README.md) before changing workloads, mixins, profiles, or
-installers. These experiments are independent of the root images and `isoai`.
+installers. These kits are independent of the root images. `isoai sbx` prepares
+snapshots from this directory; see the [launcher guide](../../README.md#experimental-docker-sandboxes).
 
 ## Architecture
 

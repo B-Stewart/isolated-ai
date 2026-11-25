@@ -2,6 +2,7 @@
 """Bundle self-contained SBX kit contexts without publishing a base image."""
 
 from pathlib import Path
+import argparse
 import shutil
 import tempfile
 
@@ -56,7 +57,9 @@ def prepare(destination):
 
 
 if __name__ == "__main__":
-    output_root = SOURCE.parents[1] / "_ignore"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-parent", type=Path, default=SOURCE.parents[1] / "_ignore")
+    output_root = parser.parse_args().output_parent
     output_root.mkdir(exist_ok=True)
     destination = Path(tempfile.mkdtemp(prefix="sbx-local-", dir=output_root))
     prepare(destination)

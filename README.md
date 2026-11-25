@@ -309,6 +309,8 @@ The script lives inside this repository. To install a copy on your PATH without 
 mkdir -p ~/.local/bin
 install -m 755 /absolute/path/to/isolated-ai/scripts/isoai ~/.local/bin/isoai
 install -m 644 /absolute/path/to/isolated-ai/scripts/isoai-ssh-agent.py ~/.local/bin/isoai-ssh-agent.py
+# For the optional SBX backend:
+install -m 644 /absolute/path/to/isolated-ai/scripts/isoai-sbx.py ~/.local/bin/isoai-sbx.py
 ```
 
 Alternatively, symlink it so updates in this repository take effect immediately:
@@ -317,6 +319,7 @@ Alternatively, symlink it so updates in this repository take effect immediately:
 mkdir -p ~/.local/bin
 ln -sfn /absolute/path/to/isolated-ai/scripts/isoai ~/.local/bin/isoai
 ln -sfn /absolute/path/to/isolated-ai/scripts/isoai-ssh-agent.py ~/.local/bin/isoai-ssh-agent.py
+ln -sfn /absolute/path/to/isolated-ai/scripts/isoai-sbx.py ~/.local/bin/isoai-sbx.py
 ```
 
 Keep the launcher and helper adjacent: the launcher locates the helper beside itself. Python 3 runs the helper, so it does not need an executable bit.
@@ -351,16 +354,51 @@ docker rm -f <container-name>
 
 #### Experimental: Docker Sandboxes
 
-For an alternative to the host-side launcher, see the
-[SBX experiment guide](experiments/sbx/README.md). Its v3 scaffold separates an
-agent-neutral base, a thin OpenCode workload, and selectable OMO-slim, MCP,
-skills, and browser mixins. It is independent of the images above and keeps
-agent configuration inside each sandbox, without a host Docker socket mount
-or host-global MCP registration. Existing `isoai` and Dev Container behavior
-is unchanged. Start with the [WSL2 setup walkthrough](experiments/sbx/README.md#wsl2-host-setup)
-and [field-test checklist](experiments/sbx/TESTING.md). See the guide for
-build/runtime verification limits and the
-[comparison research](isoai-alternatives-research.md) for the trade-offs.
+On the Linux/WSL host, `isoai sbx` opens OpenCode in one remembered SBX sandbox
+per physical working directory. Bare `isoai` still starts the Docker container;
+`--docker` still means host socket access for that container.
+
+**Once per host:** install the adjacent `isoai-sbx.py` helper as shown above.
+Complete [SBX host setup](experiments/sbx/README.md#wsl2-host-setup), including
+network policy, [the `sbx-local` Buildx builder and Python 3/PyYAML](experiments/sbx/README.md#local-source-testing-no-publishing),
+and [host ChatGPT subscription sign-in](experiments/sbx/README.md#openai-subscription-sign-in).
+Point the launcher to a trusted checkout containing the kits. Use an absolute
+path outside your writable projects, on a line by itself:
+
+```bash
+mkdir -p ~/.config/isoai
+printf '%s\n' /absolute/path/to/isolated-ai > ~/.config/isoai/sbx-source
+```
+
+**From the root of your project clone:**
+
+```bash
+isoai sbx --profile opencode-omo  # prepare, review the SBX plan, create, open OpenCode
+isoai sbx -- git status           # run a guest command; arguments after -- pass through
+isoai sbx stop                    # retain guest state
+isoai sbx                         # resume OpenCode with the original snapshot
+```
+
+`opencode` includes Context7, CodeGraph, bundled skills, and the browser CLI;
+`opencode-omo` adds OMO. On first use without `--profile`, a terminal prompts
+for the choice. SBX handles its own approvals. The launcher selects
+`BUILDX_BUILDER=sbx-local` for SBX without changing the globally selected builder.
+It uses local kit sources; no publication or project launcher config is required.
+The SBX guest gets the workspace, not the Docker launcher's host agent-state,
+SSH relay, or Docker socket mounts.
+
+Keep `~/.local/state/isoai/sbx/` between runs. Each workspace's directory holds
+`environment.json` (workspace, sandbox name, profile, bundle, creation phase)
+and its kit snapshot. A failed plan/create leaves the record pending; rerunning
+uses the same snapshot and name. Inspect any SBX error before retrying a partial
+creation. Once created, resumes need the installed launcher and snapshot, not
+the source checkout. Updating the trusted checkout affects new preparations only.
+A different `--profile` is refused; use a separate clone to try another. The
+launcher does not remove sandboxes or adopt previously created field tests.
+
+For browser provisioning and diagnostics, see the [experiment guide](experiments/sbx/README.md).
+The [launcher field test](experiments/sbx/TESTING.md#launcher-integration) covers
+the first real-repository workflow.
 
 #### Advanced/manual one-shot alternatives
 
@@ -598,6 +636,10 @@ python3 scripts/tests/test-image-installers.py
 bash scripts/tests/test-isoai.sh
 python3 scripts/tests/test-isoai-ssh-agent.py
 ```
+
+For the SBX launcher, run `python3 scripts/tests/test-isoai-sbx.py` with PyYAML
+installed. It prepares real local snapshots and records calls to a fake SBX CLI;
+it does not require a VM, login, or running Docker daemon.
 
 Rebuild affected images to validate real package installation; after changing the
 base, rebuild it before gamedev. Use the gamedev smoke command above for runtime

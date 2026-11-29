@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Network-disabled image smoke tests; build the six YAML kits before running.
+"""Network-disabled image smoke tests; build the YAML kits before running.
 
 Copies their files into disposable Docker images to exercise guest behavior.
 This does not validate SBX's composition engine, mounts, or network policy.
@@ -29,15 +29,16 @@ class SandboxImageTests(unittest.TestCase):
         suffix = uuid.uuid4().hex[:12]
         cls.images = {name: f"local/isoai-sbx-smoke:{suffix}-{name}" for name in ("plain", "omo")}
         cls.addClassCleanup(cls.remove_images)
-        kits = ("opencode", "mcp-context7", "mcp-codegraph", "skills", "browser", "omo")
-        for kit in kits:
+        common = ("mcp-context7", "mcp-codegraph", "skills", "skills-engineering", "skills-browser", "browser")
+        for kit in ("opencode", *common, "skills-planning", "omo"):
             docker("image", "inspect", f"{IMAGE_PREFIX}{kit}:scaffold")
         recipe = f"FROM {IMAGE_PREFIX}opencode:scaffold\n"
-        for kit in kits[1:-1]:
+        for kit in common:
             recipe += f"COPY --from={IMAGE_PREFIX}{kit}:scaffold / /\n"
         docker("build", "--network", "none", "-t", cls.images["plain"], "-", input=recipe)
         docker("build", "--network", "none", "-t", cls.images["omo"], "-", input=(
-            f"FROM {cls.images['plain']}\nCOPY --from={IMAGE_PREFIX}omo:scaffold / /\n"))
+            f"FROM {cls.images['plain']}\nCOPY --from={IMAGE_PREFIX}skills-planning:scaffold / /\n"
+            f"COPY --from={IMAGE_PREFIX}omo:scaffold / /\n"))
 
     @classmethod
     def remove_images(cls):
@@ -86,7 +87,11 @@ class SandboxImageTests(unittest.TestCase):
                     "/opt/isoai/mixins/codegraph/codegraph", "serve", "--mcp",
                 ])
                 self.assertEqual(servers, result["generated"]["mcp"]["servers"])
-                self.assertEqual(document["skills"], ["/opt/isoai/mixins/skills"])
+                packs = ["skills", "skills-browser", "skills-engineering"] + (["skills-planning"] if variant == "omo" else [])
+                self.assertEqual(document["skills"], [f"/opt/isoai/mixins/{pack}" for pack in packs])
+                self.guest(image, 'test -s /opt/isoai/mixins/skills-browser/agent-browser/SKILL.md && '
+                                  'test -s /opt/isoai/mixins/skills-engineering/tdd/SKILL.md && '
+                                  f'test {"-s" if variant == "omo" else "! -e"} /opt/isoai/mixins/skills-planning/to-spec/SKILL.md')
                 self.assertEqual(bool(document["plugins"]), variant == "omo")
                 self.assertEqual(result["sidecar"], variant == "omo")
                 self.assertEqual(result["package"], variant == "omo")

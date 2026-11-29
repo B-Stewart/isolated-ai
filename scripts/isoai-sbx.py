@@ -45,7 +45,7 @@ def sandbox_name(key, bundle):
 def prepare(directory, workspace, profile, source, config):
     if source is None:
         raise ValueError(f"put the absolute path of your trusted isolated-ai checkout in {config}")
-    script = source / "experiments/sbx/prepare-local.py"
+    script = source / "sbx/tools/prepare-local.py"
     if not script.is_file():
         raise ValueError(f"no preparation script at {script}; check {config}")
     if not profile:

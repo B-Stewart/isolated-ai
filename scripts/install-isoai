@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Install the host launcher from this trusted checkout (no sudo or network).
+set -eu
+scripts=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+source_root=$(dirname -- "$scripts")
+bin="$HOME/.local/bin"
+config="$HOME/.config/isoai/sbx-source"
+
+if [[ $# != 0 ]]; then echo 'usage: scripts/install-isoai' >&2; exit 2; fi
+if [[ ! -f "$source_root/sbx/tools/prepare-local.py" ]]; then
+  echo 'Run this installer from the trusted isolated-ai checkout.' >&2; exit 1
+fi
+if [[ -e "$config" && $(cat -- "$config") != "$source_root" ]]; then
+  echo "Existing $config points elsewhere; inspect it before switching trusted checkouts." >&2; exit 1
+fi
+mkdir -p -- "$bin" "$(dirname -- "$config")"
+for file in isoai isoai-ssh-agent.py isoai-sbx.py; do
+  [[ "$scripts/$file" -ef "$bin/$file" ]] && continue
+  mode=644
+  [[ "$file" != isoai ]] || mode=755
+  install -T -m "$mode" -- "$scripts/$file" "$bin/$file"
+done
+if [[ ! -e "$config" ]]; then printf '%s\n' "$source_root" > "$config"; fi
+echo "Installed $bin/isoai; SBX kits: $source_root/sbx"

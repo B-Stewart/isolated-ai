@@ -3,7 +3,6 @@
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
 import unittest
@@ -19,13 +18,10 @@ class LauncherTest(unittest.TestCase):
         self.home = Path(temp.name)
         self.workspace = self.home / "project with spaces"
         self.workspace.mkdir()
-        self.bin = self.home / "bin"
-        self.bin.mkdir()
-        for file in ("isoai", "isoai-sbx.py"):
-            shutil.copy2(ROOT / "scripts" / file, self.bin)
+        self.bin = self.home / ".local/bin"
+        subprocess.run([ROOT / "scripts/install-isoai"], env=dict(os.environ, HOME=str(self.home)),
+                       cwd=self.workspace, check=True, capture_output=True)
         self.config = self.home / ".config/isoai/sbx-source"
-        self.config.parent.mkdir(parents=True)
-        self.config.write_text(str(ROOT) + "\n")
         self.log = self.home / "calls"
         self.log.touch()
         sbx = self.bin / "sbx"
@@ -47,6 +43,16 @@ if os.environ.get('FAIL') in sys.argv[1:3]: sys.exit(37)
 
     def calls(self):
         return [json.loads(line) for line in self.log.read_text().splitlines()]
+
+    def test_reinstall_preserves_trust_selection(self):
+        env = dict(os.environ, HOME=str(self.home))
+        installer = [ROOT / "scripts/install-isoai"]
+        subprocess.run(installer, env=env, check=True, capture_output=True)
+        self.assertEqual(self.config.read_text(), f"{ROOT}\n")
+        self.config.write_text("/other/checkout\n")
+        result = subprocess.run(installer, env=env, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.config.read_text(), "/other/checkout\n")
 
     def test_full_lifecycle_from_installed_copy(self):
         self.launch("--profile", "opencode-omo")

@@ -303,17 +303,13 @@ docker commit "$container_name" "$snapshot_tag"
 
 The original container remains intact. The snapshot includes the writable layer, but not bind mounts or volumes; reconstruct their host sources and retain the original runtime configuration. A snapshot may contain secrets, so keep it private and do not publish it. Create a replacement under a temporary new name from the immutable snapshot, restoring the original configuration and reconstructed bind mounts (not Docker Desktop's internal mount paths). Validate its workspace contents and SSH forwarding before consenting to adoption, renaming, or deleting either container. Do not recreate from a mutable `latest` image in place of the snapshot, since that can discard state.
 
-The script lives inside this repository. To install a copy on your PATH without adding anything to the repository:
+On Linux/WSL, run this once from the **trusted `isolated-ai` checkout**, and again after updating it. It installs the launcher and both helpers in `~/.local/bin` and records this checkout as the SBX kit source:
 
 ```bash
-mkdir -p ~/.local/bin
-install -m 755 /absolute/path/to/isolated-ai/scripts/isoai ~/.local/bin/isoai
-install -m 644 /absolute/path/to/isolated-ai/scripts/isoai-ssh-agent.py ~/.local/bin/isoai-ssh-agent.py
-# For the optional SBX backend:
-install -m 644 /absolute/path/to/isolated-ai/scripts/isoai-sbx.py ~/.local/bin/isoai-sbx.py
+./scripts/install-isoai
 ```
 
-Alternatively, symlink it so updates in this repository take effect immediately:
+For a live development install, run the installer above first, then replace the copies with symlinks:
 
 ```bash
 mkdir -p ~/.local/bin
@@ -352,23 +348,19 @@ docker ps --filter 'name=isolated-ai-'
 docker rm -f <container-name>
 ```
 
-#### Experimental: Docker Sandboxes
+#### Docker Sandboxes (SBX)
 
 On the Linux/WSL host, `isoai sbx` opens OpenCode in one remembered SBX sandbox
 per physical working directory. Bare `isoai` still starts the Docker container;
 `--docker` still means host socket access for that container.
 
-**Once per host:** install the adjacent `isoai-sbx.py` helper as shown above.
-Complete [SBX host setup](experiments/sbx/README.md#wsl2-host-setup), including
-network policy, [the `sbx-local` Buildx builder and Python 3/PyYAML](experiments/sbx/README.md#local-source-testing-no-publishing),
-and [host ChatGPT subscription sign-in](experiments/sbx/README.md#openai-subscription-sign-in).
-Point the launcher to a trusted checkout containing the kits. Use an absolute
-path outside your writable projects, on a line by itself:
-
-```bash
-mkdir -p ~/.config/isoai
-printf '%s\n' /absolute/path/to/isolated-ai > ~/.config/isoai/sbx-source
-```
+**Once per host:** run `./scripts/install-isoai` from the trusted checkout as above.
+Complete [SBX host setup](sbx/README.md#wsl2-host-setup), including
+network policy, [the `sbx-local` Buildx builder and Python 3/PyYAML](sbx/README.md#local-source-testing-no-publishing),
+and [host ChatGPT subscription sign-in](sbx/README.md#openai-subscription-sign-in).
+Keep this checkout outside your writable projects. The installer records its
+absolute path in `~/.config/isoai/sbx-source` and refuses to replace a different
+trusted source. Existing sandbox snapshots remain usable after updating the launcher.
 
 **From the root of your project clone:**
 
@@ -380,7 +372,7 @@ isoai sbx                         # resume OpenCode with the original snapshot
 ```
 
 `opencode` includes Context7, CodeGraph, bundled skills, and the browser CLI;
-`opencode-omo` adds OMO. On first use without `--profile`, a terminal prompts
+`opencode-omo` adds OMO and the [planning skill pack](sbx/docs/skill-packs.md). On first use without `--profile`, a terminal prompts
 for the choice. SBX handles its own approvals. The launcher selects
 `BUILDX_BUILDER=sbx-local` for SBX without changing the globally selected builder.
 It uses local kit sources; no publication or project launcher config is required.
@@ -396,8 +388,8 @@ the source checkout. Updating the trusted checkout affects new preparations only
 A different `--profile` is refused; use a separate clone to try another. The
 launcher does not remove sandboxes or adopt previously created field tests.
 
-For browser provisioning and diagnostics, see the [experiment guide](experiments/sbx/README.md).
-The [launcher field test](experiments/sbx/TESTING.md#launcher-integration) covers
+For browser provisioning and diagnostics, see the [SBX guide](sbx/README.md).
+The [launcher field test](sbx/docs/TESTING.md#launcher-integration) covers
 the first real-repository workflow.
 
 #### Advanced/manual one-shot alternatives

@@ -26,4 +26,4 @@ host-mounted agent configuration and project workspaces.
   behavior, image selection, or mounts change.
 - Keep devcontainer files compact and portable; `README.md` owns explanations.
 - For SBX workload, mixin, profile, or installer changes, follow
-  [the scoped SBX rules](experiments/sbx/AGENTS.md) and its experiment guide.
+  [the scoped SBX rules](sbx/AGENTS.md) and its backend guide.

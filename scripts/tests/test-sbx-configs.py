@@ -15,7 +15,7 @@ import yaml
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SBX = ROOT / "experiments" / "sbx"
+SBX = ROOT / "sbx"
 PROFILES = {
     "plain": SBX / "profiles" / "opencode.yaml",
     "omo": SBX / "profiles" / "opencode-omo.yaml",
@@ -24,7 +24,7 @@ WORKLOADS = SBX / "workloads"
 MIXINS = SBX / "mixins"
 FORBIDDEN = re.compile(r"/var/run/docker\.sock|/run/docker\.sock|docker\.sock|/\.ssh")
 EXPECTED_MIXINS = {
-    "mcp-context7", "mcp-codegraph", "skills", "browser",
+    "mcp-context7", "mcp-codegraph", "skills", "skills-engineering", "skills-browser", "browser",
 }
 
 
@@ -34,7 +34,7 @@ def load_yaml(path):
 
 class SandboxConfigTests(unittest.TestCase):
     def test_local_bundle_is_self_contained_and_preserves_compositions(self):
-        prepare = runpy.run_path(str(SBX / "prepare-local.py"))["prepare"]
+        prepare = runpy.run_path(str(SBX / "tools/prepare-local.py"))["prepare"]
         with tempfile.TemporaryDirectory() as temp:
             output = Path(temp)
             prepare(output)
@@ -86,7 +86,7 @@ class SandboxConfigTests(unittest.TestCase):
                     Path(source).name for source in sources
                     if source.startswith("../mixins/")
                 }
-                self.assertEqual(selected_mixins, expected | ({"omo"} if variant == "omo" else set()))
+                self.assertEqual(selected_mixins, expected | ({"omo", "skills-planning"} if variant == "omo" else set()))
                 text = path.read_text()
                 self.assertNotRegex(text, FORBIDDEN)
                 self.assertNotRegex(text, r"(?i)host[-_ ]?(?:mcp|skill)|lifecycle|permission.?bypass")
@@ -142,6 +142,15 @@ class SandboxConfigTests(unittest.TestCase):
         self.assertNotIn("workload", opencode)
         self.assertNotIn("credentials", opencode)
         self.assertTrue(dockerfile.is_file())
+
+    def test_profile_rejects_skill_shadowing(self):
+        check = runpy.run_path(str(SBX / 'tools/prepare-local.py'))['check_skill_names']
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / 'custom/skills/test').mkdir(parents=True)
+            (root / 'custom/skills/test/SKILL.md').write_text('---\nname: tdd\n---\n')
+            with self.assertRaisesRegex(ValueError, 'tdd.*custom.*skills-engineering'):
+                check(root / 'profile.yaml', [{'source': 'custom'}, {'source': str(MIXINS / 'skills-engineering')}])
 
     def test_profiles_have_no_legacy_v2_adapters_kits_or_profiles(self):
         for path in SBX.rglob("*.yaml"):

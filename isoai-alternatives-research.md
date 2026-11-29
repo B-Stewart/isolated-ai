@@ -4,7 +4,7 @@ Reviewed: 2026-10-21. Documentation research, not a runtime/security audit.
 Names assumed: Microsoft eXecution Container (MXC) and
 Matt Pocock's `@ai-hero/sandcastle`. Confirm these are the intended projects.
 
-Experimental implementation: see [SBX profiles and usage](experiments/sbx/README.md).
+Experimental implementation: see [SBX profiles and usage](sbx/README.md).
 Those starter profiles deliberately use supported custom V2 kits and thin
 adapters over this repository's existing images, not Docker's built-in agent
 kits or published V3 workloads. They preserve existing agent binaries and do

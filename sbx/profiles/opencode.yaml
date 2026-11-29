@@ -18,11 +18,7 @@ kits:
   - source: ../mixins/mcp-codegraph
     args:
       base_image: ${{ env.args.base_image }}
-  - source: ../mixins/skills
-  - source: ../mixins/skills-engineering
-    args:
-      base_image: ${{ env.args.base_image }}
-  - source: ../mixins/skills-browser
+  - source: ../mixins/skills-common
     args:
       base_image: ${{ env.args.base_image }}
   - source: ../mixins/browser

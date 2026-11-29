@@ -29,8 +29,25 @@ profile is an SBX environment file selecting that composition and its workspace.
 Future agents should get thin workloads over the same base, not be added to the
 shared image. A published kit set is optional, not required for this layout.
 
-`profiles/opencode.yaml` selects the common tools without OMO;
-`profiles/opencode-omo.yaml` adds OMO and the planning skills. Both disable the shared SBX skills store.
+### Profile selection
+
+| `isoai sbx --profile …` | Agent | [Skill packs](docs/skill-packs.md) |
+| --- | --- | --- |
+| `opencode` | OpenCode | common |
+| `omo-pocock` | OpenCode + OMO | common, pocock |
+| `opencode-pstack` | OpenCode | common, pstack |
+| `codex` | Codex CLI | common |
+| `codex-pstack` | Codex CLI | common, pstack |
+| `claude` | Claude Code | common |
+
+All profiles include the browser CLI and disable the host shared skills store.
+Only the OpenCode profiles configure the Context7 and CodeGraph MCPs. On the WSL
+host, bind the subscription for the selected agent before creating its sandbox:
+`sbx secret set openai --oauth` for OpenCode or Codex, or `sbx secret set anthropic --oauth`
+for Claude Code. Approve the binding during creation. Codex uses the ChatGPT endpoint;
+Claude Code reads an SBX-rendered sentinel credential in its guest home. Keep normal
+agent approval and workspace trust prompts. Use a fresh clone to try another profile.
+Previously created `opencode-omo` snapshots still resume with bare `isoai sbx`.
 The research behind the custom-base decision is in
 [the image analysis](docs/opencode-image-analysis.md).
 
@@ -42,11 +59,12 @@ Each kit owns the major of the tool it installs:
 | --- | --- |
 | Bun, mise, Node, GitHub CLI | [Base selectors](base/versions.env) |
 | OpenCode | [`opencode_major` workload argument](workloads/opencode/opencode.yaml) |
+| Codex CLI and Claude Code | [Codex installer](workloads/codex/install.sh), [Claude installer](workloads/claude/install.sh) |
 | Context7 and CodeGraph | [Context7 installer](mixins/mcp-context7/install.sh), [CodeGraph installer](mixins/mcp-codegraph/install.sh) |
 | Browser CLI and OMO | [Browser installer](mixins/browser/install.sh), [OMO installer](mixins/omo/install.sh) |
 | Skills CLI | The selected [skill pack](docs/skill-packs.md)'s Dockerfile |
 
-Both shipped profiles inherit the OpenCode workload default. To try another
+All OpenCode profiles inherit the workload default. To try another
 published major in one profile, set `opencode_major` (a quoted integer) under
 `args` on that profile's `../workloads/opencode` kit entry, alongside `base_image`.
 Prepare fresh kits and use a new sandbox; each sandbox installs one major.
@@ -115,7 +133,7 @@ additional explicitly approved destinations.
 - `runtime/`: synchronous OpenCode configuration assembly and focused tests.
 - `workloads/opencode/`: v3 descriptor, companion Dockerfile, agent installation.
 - `mixins/`: independent v3 kits for MCPs, skills, browser tooling, and OMO.
-- `profiles/`: plain and OMO environment files.
+- `profiles/`: the environment files listed under [profile selection](#profile-selection).
 - `tools/`: host-side kit snapshot preparation.
 - `docs/`: [acceptance checklist](docs/TESTING.md), [test results](docs/TESTING-LOG.md), and design notes.
 
@@ -157,7 +175,7 @@ local_kits="$(python3 sbx/tools/prepare-local.py)"
 
 The command prints a new directory under `_ignore/sbx-local-*`. It copies the
 selected kit sources and the authoritative `base/` and `runtime/` sources into
-self-contained contexts, and generates plain/OMO profiles without `base_image`
+self-contained contexts, and generates local profiles without `base_image`
 arguments. It neither installs tooling on the host nor builds or pushes images.
 The same major selectors and base Dockerfile build arguments are retained.
 Keep this generated directory outside the project mount. Re-run preparation
@@ -194,7 +212,7 @@ both guest identity and configuration checks. Do not run guest commands after a 
 Continue with [guest diagnostics](#guest-shell-and-diagnostics) and
 [TESTING.md](docs/TESTING.md) before inference. `sbx env run "${env_options[@]}"`
 attaches to the agent. Use the same saved `env_options` for lifecycle commands.
-For OMO, use the generated `opencode-omo.yaml` and a separate workspace/name.
+For OMO, use the generated `omo-pocock.yaml` and a separate workspace/name.
 Record the generated directory and source commit instead of a published base
 digest. CLI availability does not establish SBX composition compatibility; the
 first real plan/create remains a field test.
@@ -359,7 +377,7 @@ without requesting inference. Check that CodeGraph's parsed `command` ends in
 OpenCode. Verify the imported subscription connection below and follow [TESTING.md](docs/TESTING.md)
 before making a model request.
 
-For OMO, repeat with a separate clone, `profiles/opencode-omo.yaml`, and
+For OMO, repeat with a separate clone, `profiles/omo-pocock.yaml`, and
 `sandbox_name=project-omo`; rebuild `env_options` with those values. These are
 Linux-host paths; Windows-native SBX is a separate test environment and needs
 Windows-visible paths.

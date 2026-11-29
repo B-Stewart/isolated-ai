@@ -16,17 +16,10 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 SBX = ROOT / "sbx"
-PROFILES = {
-    "plain": SBX / "profiles" / "opencode.yaml",
-    "omo": SBX / "profiles" / "opencode-omo.yaml",
-}
+PROFILES = {p.stem: p for p in (SBX / "profiles").glob("*.yaml")}
 WORKLOADS = SBX / "workloads"
 MIXINS = SBX / "mixins"
 FORBIDDEN = re.compile(r"/var/run/docker\.sock|/run/docker\.sock|docker\.sock|/\.ssh")
-EXPECTED_MIXINS = {
-    "mcp-context7", "mcp-codegraph", "skills", "skills-engineering", "skills-browser", "browser",
-}
-
 
 def load_yaml(path):
     return yaml.safe_load(path.read_text())
@@ -53,19 +46,17 @@ class SandboxConfigTests(unittest.TestCase):
                     self.assertTrue(descriptor.read_text().startswith("# syntax=docker/sandbox-kit:3\n"))
                     dockerfile = descriptor.with_suffix(".dockerfile").read_text()
                     self.assertNotIn("BASE_IMAGE", dockerfile)
-                    if directory.name != "skills":
-                        self.assertIn("FROM debian:bookworm-slim AS isoai-local-base", dockerfile)
-                        self.assertIn("FROM isoai-local-base", dockerfile)
-                        self.assertEqual((directory / "base/install-base.sh").read_bytes(),
-                                         (SBX / "base/install-base.sh").read_bytes())
-                        self.assertEqual((directory / "runtime/launch-opencode").read_bytes(),
-                                         (SBX / "runtime/launch-opencode").read_bytes())
+                    self.assertIn("FROM debian:bookworm-slim AS isoai-local-base", dockerfile)
+                    self.assertIn("FROM isoai-local-base", dockerfile)
+                    self.assertEqual((directory / "base/install-base.sh").read_bytes(),
+                                     (SBX / "base/install-base.sh").read_bytes())
+                    self.assertEqual((directory / "runtime/launch-opencode").read_bytes(),
+                                     (SBX / "runtime/launch-opencode").read_bytes())
             # The checked-in profiles retain the published-base override.
-            self.assertIn("base_image", load_yaml(PROFILES["plain"])["args"])
+            self.assertIn("base_image", load_yaml(PROFILES["opencode"])["args"])
 
     def test_profiles_select_v3_scaffold_and_explicit_workspace(self):
-        self.assertEqual(set(PROFILES), {"plain", "omo"})
-        expected = EXPECTED_MIXINS
+        self.assertEqual(set(PROFILES), {"opencode", "omo-pocock", "opencode-pstack", "claude", "codex", "codex-pstack"})
         for variant, path in PROFILES.items():
             with self.subTest(profile=path.name):
                 profile = load_yaml(path)
@@ -78,15 +69,23 @@ class SandboxConfigTests(unittest.TestCase):
                 self.assertEqual(profile["sandboxOptions"]["cpus"], 2)
                 self.assertEqual(profile["sandboxOptions"]["memory"], "4g")
                 sources = {item["source"] for item in profile["kits"]}
-                self.assertIn("../workloads/opencode", sources)
+                agent = "opencode" if variant == "omo-pocock" else variant.split("-")[0]
+                self.assertEqual(profile["agent"], agent)
+                self.assertIn(f"../workloads/{agent}", sources)
                 for item in profile["kits"]:
-                    if item["source"] != "../mixins/skills":
-                        self.assertEqual(item["args"]["base_image"], "${{ env.args.base_image }}")
+                    self.assertEqual(item["args"]["base_image"], "${{ env.args.base_image }}")
                 selected_mixins = {
                     Path(source).name for source in sources
                     if source.startswith("../mixins/")
                 }
-                self.assertEqual(selected_mixins, expected | ({"omo", "skills-planning"} if variant == "omo" else set()))
+                expected = {"skills-common", "browser"}
+                if agent == "opencode":
+                    expected.update(["mcp-codegraph", "mcp-context7"])
+                if variant == "omo-pocock":
+                    expected.update(["omo", "skills-pocock"])
+                if variant.endswith("-pstack"):
+                    expected.add("skills-pstack")
+                self.assertEqual(selected_mixins, expected)
                 text = path.read_text()
                 self.assertNotRegex(text, FORBIDDEN)
                 self.assertNotRegex(text, r"(?i)host[-_ ]?(?:mcp|skill)|lifecycle|permission.?bypass")
@@ -149,8 +148,22 @@ class SandboxConfigTests(unittest.TestCase):
             root = Path(temp)
             (root / 'custom/skills/test').mkdir(parents=True)
             (root / 'custom/skills/test/SKILL.md').write_text('---\nname: tdd\n---\n')
-            with self.assertRaisesRegex(ValueError, 'tdd.*custom.*skills-engineering'):
-                check(root / 'profile.yaml', [{'source': 'custom'}, {'source': str(MIXINS / 'skills-engineering')}])
+            with self.assertRaisesRegex(ValueError, 'tdd.*custom.*skills-pocock'):
+                check(root / 'profile.yaml', [{'source': 'custom'}, {'source': str(MIXINS / 'skills-pocock')}])
+
+    def test_native_workloads_bind_only_the_selected_subscription(self):
+        for agent, service, host, path in [
+            ('codex', 'openai', 'chatgpt.com', '~/.codex/auth.json'),
+            ('claude', 'anthropic', 'api.anthropic.com', '~/.claude/.credentials.json'),
+        ]:
+            caps = load_yaml(WORKLOADS / agent / (agent + '.yaml'))['capabilities']
+            credential, = [cap['config'] for cap in caps if cap['type'] == 'com.docker.sandbox/credential@1']
+            self.assertEqual((credential['service'], credential['phase']), (service, 'runtime'))
+            self.assertNotIn('apiKey', credential)
+            oauth = credential['oauth']
+            self.assertFalse(oauth.get('passthrough', False))
+            self.assertEqual(oauth['resourceHosts'], [host])
+            self.assertEqual(oauth['credentialFile']['path'], path)
 
     def test_profiles_have_no_legacy_v2_adapters_kits_or_profiles(self):
         for path in SBX.rglob("*.yaml"):
@@ -190,6 +203,8 @@ class SandboxConfigTests(unittest.TestCase):
         assembler = SBX / "runtime" / "assemble-opencode.mjs"
         base = SBX / "runtime" / "opencode-base.json"
         for variant, profile_path in PROFILES.items():
+            if load_yaml(profile_path)["agent"] != "opencode":
+                continue
             with self.subTest(profile=variant), tempfile.TemporaryDirectory() as temp:
                 temp_path = Path(temp)
                 fragments_dir = temp_path / "fragments"
@@ -215,10 +230,7 @@ class SandboxConfigTests(unittest.TestCase):
                 self.assertTrue(config.get("skills"))
                 plugins = config.get("plugins", [])
                 has_omo = any("oh-my-opencode-slim" in plugin for plugin in plugins)
-                if variant == "plain":
-                    self.assertFalse(has_omo)
-                else:
-                    self.assertTrue(has_omo)
+                self.assertEqual(has_omo, variant == "omo-pocock")
 
     def test_omo_models_use_the_workloads_configured_provider(self):
         workload = json.loads((WORKLOADS / "opencode/files/fragments/10-opencode.json").read_text())
@@ -231,7 +243,7 @@ class SandboxConfigTests(unittest.TestCase):
             self.assertEqual(agent["model"], workload["model"])
 
     def test_experiment_shell_scripts_parse(self):
-        paths = [*SBX.rglob("*.sh"), SBX / "base/bash-env", SBX / "runtime/launch-opencode"]
+        paths = [*SBX.rglob("*.sh"), SBX / "base/bash-env", SBX / "runtime/launch-opencode", SBX / "runtime/launch-native-agent"]
         for path in paths:
             with self.subTest(path=path):
                 subprocess.run(["bash", "-n", str(path)], check=True, capture_output=True, text=True)

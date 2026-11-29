@@ -55,13 +55,13 @@ if os.environ.get('FAIL') in sys.argv[1:3]: sys.exit(37)
         self.assertEqual(self.config.read_text(), "/other/checkout\n")
 
     def test_full_lifecycle_from_installed_copy(self):
-        self.launch("--profile", "opencode-omo")
+        self.launch("--profile", "omo-pocock")
         plan, create, run = self.calls()
         options = plan[3:]
         self.assertEqual(plan[:3], ["sbx-local", "env", "plan"])
         self.assertEqual(options[:3], ["--env-arg", f"workspace={self.workspace}", "--name"])
         name, profile = options[3:]
-        self.assertEqual(Path(profile).name, "opencode-omo.yaml")
+        self.assertEqual(Path(profile).name, "omo-pocock.yaml")
         self.assertTrue(Path(profile).is_relative_to(self.home / ".local/state/isoai/sbx"))
         self.assertTrue(Path(profile).is_file())
         self.assertEqual(create, ["sbx-local", "env", "create", *options])
@@ -72,7 +72,7 @@ if os.environ.get('FAIL') in sys.argv[1:3]: sys.exit(37)
         self.launch("--", "a b", "--profile", "", "*", fail="exec", status=37)
         self.assertEqual(self.calls()[3:], [["sbx-local", "stop", name], run,
                          ["sbx-local", "env", "exec", "-i", *options, "--", "a b", "--profile", "", "*"]])
-        self.assertIn("already uses opencode-omo", self.launch("--profile", "opencode", status=1))
+        self.assertIn("already uses omo-pocock", self.launch("--profile", "opencode", status=1))
         Path(profile).unlink()
         self.assertIn("saved profile missing", self.launch(status=1))
         self.assertEqual(len(self.calls()), 6)
@@ -88,6 +88,20 @@ if os.environ.get('FAIL') in sys.argv[1:3]: sys.exit(37)
         self.assertEqual([c[2] for c in calls], ["plan", "plan", "create", "plan", "create", "run"])
         self.assertTrue(all(c[3:] == calls[0][3:] for c in calls))
 
+    def test_renamed_profile_resumes_an_old_snapshot(self):
+        self.launch("--profile", "omo-pocock")
+        record_path, = self.home.glob('.local/state/isoai/sbx/*/environment.json')
+        record = json.loads(record_path.read_text())
+        profile = Path(self.calls()[-1][-1])
+        old = profile.with_name('opencode-omo.yaml')
+        profile.rename(old)
+        record['profile'] = 'opencode-omo'
+        record_path.write_text(json.dumps(record))
+        self.launch()
+        self.assertEqual(self.calls()[-1], [*self.calls()[2][:-1], str(old)])
+        self.launch('stop')
+        self.assertEqual(self.calls()[-1], ['sbx-local', 'stop', record['name']])
+
     def test_new_subdirectory_points_to_remembered_workspace(self):
         parent = self.workspace
         self.launch("--profile", "opencode")
@@ -96,7 +110,7 @@ if os.environ.get('FAIL') in sys.argv[1:3]: sys.exit(37)
         directories = set(state.iterdir())
         self.workspace = parent / "src/package"
         self.workspace.mkdir(parents=True)
-        for args in [(), ("--profile", "opencode-omo"), ("--", "git", "status"), ("stop",)]:
+        for args in [(), ("--profile", "omo-pocock"), ("--", "git", "status"), ("stop",)]:
             self.assertIn(f"cd '{parent}'", self.launch(*args, status=1))
         self.assertEqual(self.calls(), before)
         self.assertEqual(set(state.iterdir()), directories)
@@ -109,7 +123,7 @@ if os.environ.get('FAIL') in sys.argv[1:3]: sys.exit(37)
         self.launch("--profile", "opencode")
         child_run = self.calls()[-1]
         self.workspace = parent
-        self.launch("--profile", "opencode-omo")
+        self.launch("--profile", "omo-pocock")
         self.workspace = child
         self.launch()
         self.assertEqual(self.calls()[-1], child_run)

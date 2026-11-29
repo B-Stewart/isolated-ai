@@ -1,0 +1,9 @@
+# SBX proxies the host's ChatGPT OAuth credential for this endpoint.
+model_provider = "sbx"
+
+[model_providers.sbx]
+name = "Sandbox OpenAI"
+base_url = "https://chatgpt.com/backend-api/codex"
+wire_api = "responses"
+experimental_bearer_token = "oai-oat01-proxy-managed"
+requires_openai_auth = false

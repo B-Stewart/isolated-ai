@@ -31,9 +31,10 @@ class SandboxImageTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         suffix = uuid.uuid4().hex[:12]
-        cls.images = {name: f"local/isoai-sbx-smoke:{suffix}-{name}" for name in ("plain", "omo")}
+        cls.images = {name: f"local/isoai-sbx-smoke:{suffix}-{name}" for name in (p.stem for p in PROFILES.glob("*.yaml"))}
         cls.addClassCleanup(cls.remove_images)
-        for variant, profile in (("plain", "opencode.yaml"), ("omo", "opencode-omo.yaml")):
+        for variant in cls.images:
+            profile = variant + ".yaml"
             kits = yaml.safe_load((PROFILES / profile).read_text())["kits"]
             sources = [Path(kit["source"]) for kit in kits]
             if sources[0].parent.name != "workloads" or any(s.parent.name != "mixins" for s in sources[1:]):
@@ -53,8 +54,30 @@ class SandboxImageTests(unittest.TestCase):
         return docker("run", "--rm", "--network", "none", "--entrypoint", "/bin/sh",
                       image, "-ec", script)
 
+    def opencode_images(self):
+        return [(name, self.images[name]) for name in ("opencode", "omo-pocock", "opencode-pstack")]
+
+    def test_native_agent_entrypoints_and_skill_discovery_roots(self):
+        common = {"agent-browser", "handoff", "diagnosing-bugs", "wait-what", "thermo-nuclear-code-quality-review"}
+        for profile in ("codex", "codex-pstack", "claude"):
+            with self.subTest(profile=profile):
+                agent = profile.split("-")[0]
+                root = ".claude" if agent == "claude" else ".agents"
+                script = f"""
+                    test "$(id -u)" = 1000
+                    /opt/isoai/runtime/launch-native-agent {agent} --version >&2
+                    /opt/isoai/runtime/launch-native-agent {agent} --version >&2
+                    cd "$HOME/{root}/skills"
+                    for d in *; do test -s "$d/SKILL.md" && echo "$d"; done
+                """
+                found = set(self.guest(self.images[profile], script).splitlines())
+                expected = common.copy()
+                if profile == "codex-pstack":
+                    expected.update(json.loads((PROFILES.parent / "mixins/skills-pstack/skills-lock.json").read_text())["skills"])
+                self.assertEqual(found, expected)
+
     def test_tools_in_all_bash_modes(self):
-        for variant, image in self.images.items():
+        for variant, image in self.opencode_images():
             for mode in ("-c", "-lc", "-ic", "-lic"):
                 with self.subTest(profile=variant, mode=mode):
                     self.guest(image, f"""
@@ -68,7 +91,7 @@ class SandboxImageTests(unittest.TestCase):
                     """)
 
     def test_opencode_consumes_the_generated_configuration(self):
-        for variant, image in self.images.items():
+        for variant, image in self.opencode_images():
             with self.subTest(profile=variant):
                 result = json.loads(self.guest(image, """
                     /opt/isoai/runtime/launch-opencode debug config > /tmp/parsed.json
@@ -91,20 +114,19 @@ class SandboxImageTests(unittest.TestCase):
                     "/opt/isoai/mixins/codegraph/codegraph", "serve", "--mcp",
                 ])
                 self.assertEqual(servers, result["generated"]["mcp"]["servers"])
-                packs = ["skills", "skills-browser", "skills-engineering"] + (["skills-planning"] if variant == "omo" else [])
+                packs = ["skills-common"]
+                if variant != "opencode":
+                    packs.append("skills-" + variant.split("-")[1])
                 self.assertEqual(document["skills"], [f"/opt/isoai/mixins/{pack}" for pack in packs])
-                self.guest(image, 'test -s /opt/isoai/mixins/skills-browser/agent-browser/SKILL.md && '
-                                  'test -s /opt/isoai/mixins/skills-engineering/tdd/SKILL.md && '
-                                  f'test {"-s" if variant == "omo" else "! -e"} /opt/isoai/mixins/skills-planning/to-spec/SKILL.md')
-                self.assertEqual(bool(document["plugins"]), variant == "omo")
-                self.assertEqual(result["sidecar"], variant == "omo")
-                self.assertEqual(result["package"], variant == "omo")
+                self.assertEqual(bool(document["plugins"]), variant == "omo-pocock")
+                self.assertEqual(result["sidecar"], variant == "omo-pocock")
+                self.assertEqual(result["package"], variant == "omo-pocock")
 
     def test_omo_registers_runtime_agents_only_in_omo_profile(self):
         expected_agents = {"orchestrator", "oracle", "explorer", "designer", "fixer"}
-        for variant, image in self.images.items():
+        for variant, image in self.opencode_images():
             with self.subTest(profile=variant):
-                agent = "orchestrator" if variant == "omo" else "build"
+                agent = "orchestrator" if variant == "omo-pocock" else "build"
                 result = json.loads(self.guest(image, f"""
                     git init -q /workspace
                     # Start the real runtime but stop before inference at model selection.
@@ -132,7 +154,7 @@ class SandboxImageTests(unittest.TestCase):
                     '
                 """))
                 agents = {agent["id"]: agent for agent in result["agents"]}
-                if variant == "omo":
+                if variant == "omo-pocock":
                     self.assertTrue(expected_agents <= agents.keys())
                     self.assertIn("oh-my-opencode-slim", result["plugins"])
                     provider, model = result["model"].split("/", 1)
@@ -143,7 +165,7 @@ class SandboxImageTests(unittest.TestCase):
                     self.assertNotIn("oh-my-opencode-slim", result["plugins"])
 
     def test_project_node_does_not_replace_tooling_node(self):
-        self.guest(self.images["plain"], """
+        self.guest(self.images["opencode"], """
             mkdir -p /tmp/project /opt/isoai/mise/installs/node/0.0.0/bin
             printf '%s\n' '#!/bin/sh' 'echo project-node' > /opt/isoai/mise/installs/node/0.0.0/bin/node
             chmod +x /opt/isoai/mise/installs/node/0.0.0/bin/node
@@ -164,7 +186,7 @@ class SandboxImageTests(unittest.TestCase):
         """)
 
     def test_sbx_oauth_import_into_existing_database_is_idempotent(self):
-        for variant, image in self.images.items():
+        for variant, image in self.opencode_images():
             with self.subTest(profile=variant):
                 result = json.loads(self.guest(image, """
                     opencode auth list --standalone >/dev/null
@@ -187,7 +209,7 @@ EOF
                 })
 
     def test_sbx_oauth_import_rejects_non_sentinel_credentials(self):
-        self.guest(self.images["plain"], """
+        self.guest(self.images["opencode"], """
             cat > "$HOME/.local/share/opencode/sbx-openai.json" <<'EOF'
 {"openai":{"type":"oauth","access":"synthetic-unmanaged-token","refresh":"synthetic-unmanaged-refresh","expires":4102444800000}}
 EOF

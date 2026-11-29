@@ -13,12 +13,14 @@ import subprocess
 import sys
 
 
-PROFILES = ("opencode", "opencode-omo")
+PROFILES = ("opencode", "omo-pocock", "codex", "claude", "opencode-pstack", "codex-pstack")
+# Older saved snapshots retain their original filename and composition.
+SAVED_PROFILES = (*PROFILES, "opencode-omo")
 
 
 def arguments(argv):
     parser = argparse.ArgumentParser(prog="isoai sbx", allow_abbrev=False,
-                                     usage="%(prog)s [--profile {opencode,opencode-omo}] [-- COMMAND ...] | stop")
+                                     usage="%(prog)s [--profile PROFILE] [-- COMMAND ...] | stop")
     parser.add_argument("--profile", choices=PROFILES, help="profile for this workspace")
     parser.add_argument("action", nargs="?", choices=["stop"])
     command = []
@@ -55,10 +57,10 @@ def prepare(directory, workspace, profile, source, config):
         raise ValueError(f"no preparation script at {script}; check {config}")
     if not profile:
         if not sys.stdin.isatty():
-            raise ValueError("first launch requires --profile opencode or --profile opencode-omo without a terminal")
-        profile = input("Choose profile (opencode / opencode-omo): ").strip()
+            raise ValueError(f"first launch requires --profile without a terminal; choose from {', '.join(PROFILES)}")
+        profile = input(f"Choose profile ({' / '.join(PROFILES)}): ").strip()
         if profile not in PROFILES:
-            raise ValueError("expected opencode or opencode-omo")
+            raise ValueError(f"expected one of {', '.join(PROFILES)}")
     result = subprocess.run([sys.executable, "-I", script, "--output-parent", directory],
                             stdout=subprocess.PIPE, text=True, check=True)
     bundle = Path(result.stdout.rstrip("\n"))
@@ -113,7 +115,7 @@ def launch():
             record = prepare(directory, workspace, args.profile, source, config)
             save(path, record)  # Retain the same identity even after an interrupted create.
         if (not isinstance(record, dict) or record.get("workspace") != str(workspace)
-                or record.get("phase") not in ("ready", "pending") or record.get("profile") not in PROFILES
+                or record.get("phase") not in ("ready", "pending") or record.get("profile") not in SAVED_PROFILES
                 or not re.fullmatch(r"sbx-local-[a-z0-9_]+", str(record.get("bundle")))
                 or record.get("name") != sandbox_name(key, record['bundle'])):
             raise ValueError(f"invalid saved environment in {path}; inspect it before retrying")

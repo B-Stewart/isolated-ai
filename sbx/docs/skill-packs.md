@@ -1,13 +1,14 @@
 # Skill packs
 
-| Mixin | Skills | Profiles |
+| Mixin | Contents | Profiles |
 | --- | --- | --- |
-| `skills` | Repo-owned `runtime-selection` and `verification` | Both |
-| [`skills-engineering`](../mixins/skills-engineering/skills-lock.json) | Code review, codebase design, diagnosis, domain modeling, handoff, implementation, architecture improvement, prototyping, research, resolving merge conflicts, TDD, thermo-nuclear code quality review, wayfinding, writing for agents | Both |
-| [`skills-browser`](../mixins/skills-browser/skills-lock.json) | `agent-browser`, alongside the separate browser CLI kit | Both |
-| [`skills-planning`](../mixins/skills-planning/skills-lock.json) | `ask-matt`, `grill-me`, `grill-with-docs`, `grilling`, setup, teaching, questionnaires, specs, tickets, triage, `wait-what`, `wizard` | OMO |
+| [`skills-common`](../mixins/skills-common/skills-lock.json) | `agent-browser`, `wait-what`, `handoff`, `diagnosing-bugs`, `thermo-nuclear-code-quality-review` | All |
+| [`skills-pocock`](../mixins/skills-pocock/skills-lock.json) | Remaining 22 external skills, plus the two repository starters `runtime-selection` and `verification` | `omo-pocock` |
+| [`skills-pstack`](../mixins/skills-pstack/skills-lock.json) | Standalone skills from [backnotprop/pstack](https://github.com/backnotprop/pstack), including `poteto-help`, `setup-pstack`, and `poteto-mode` | `codex-pstack`, `opencode-pstack` |
 
-The initial external locks were generated with the skills CLI against GitHub
+The pstack lock was created with `npx skills@1 add backnotprop/pstack --skill '*' --agent opencode -y` in an empty staging directory. The mixin ships the frozen skill directories, including Codex-specific `agents/openai.yaml` files. It does not install a Cursor or Claude plugin, plugin-only agents, or automations. Try `poteto-help` first. Pocock and pstack both define `tdd` and `teach`, so profiles choose one or the other.
+
+The common and Pocock external locks were generated with the skills CLI against GitHub
 revisions whose skill directories matched the active development environment.
 Only installed directories were counted; the global lock also has stale entries.
 Built-in and plugin-provided skills remain with their owner. Separately installed
@@ -19,7 +20,7 @@ source and runtime requirements before including them.
 Each pack restores its own `skills-lock.json` during the image build with the
 major-selected skills CLI and `--frozen-lockfile`. Its output is copied to a
 distinct `/opt/isoai/mixins/skills-*` directory. The kit's OpenCode fragment
-registers that directory; the existing assembler merges the selected paths.
+registers that directory for OpenCode. Codex and Claude Code launchers link the selected skills into the guest user’s `~/.agents/skills/` or `~/.claude/skills/`, respectively.
 Local snapshot preparation rejects duplicate skill names in the same profile.
 Installing skills does not grant a child agent permission to use them.
 
@@ -30,7 +31,7 @@ Use an empty temporary directory, copy in **one pack's** lockfile, and use the
 
 ```bash
 # Start at the repository root. Edit the pack/source/skill choices as needed.
-pack="$PWD/sbx/mixins/skills-engineering"
+pack="$PWD/sbx/mixins/skills-common"
 cli=skills@1  # Match --package in the selected pack's Dockerfile.
 work=$(mktemp -d)
 cp "$pack/skills-lock.json" "$work/"

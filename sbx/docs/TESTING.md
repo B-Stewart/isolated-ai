@@ -86,7 +86,7 @@ and separate clones for the plain and OMO profiles.
 - [ ] Initialize/index the disposable project with CodeGraph, then connect its
   MCP server and perform one code exploration query. A started process alone is
   not a successful tool-call test.
-- [ ] Both starter skills are discovered and can be loaded. Replace/extend the
+- [ ] Each selected pack is discovered: load `handoff` from common; in `omo-pocock`, also load `verification`. Replace/extend the
   starter collection deliberately; none of the host's skills should appear merely
   because they exist on the host.
 - [ ] If GitHub integration is wanted, authenticate inside the guest through an
@@ -141,14 +141,14 @@ if those features are not yet being adopted.
 below in a fresh disposable clone. A pre-existing sandbox uses its saved kits
 and cannot validate the new source path, tool selectors, or skill locks. Record
 the resolved tool versions; check the selected packs in OpenCode and load one
-skill from each. Use the OMO profile to cover the extra planning pack and check
+skill from each. Use `omo-pocock` to cover the Pocock pack and check
 Orchestrator is available. The earlier WSL pass is for the pre-move plain launcher.
 
 On the SBX host, follow the [launcher setup](../../README.md#docker-sandboxes-sbx).
 Use a new disposable clone of a representative project, outside the trusted kit
 checkout. Run each launcher command from that same clone root:
 
-1. Run `isoai sbx --profile opencode` (or `opencode-omo`). Review the workspace
+1. Run `isoai sbx --profile opencode` (or `omo-pocock`). Review the workspace
    and kits in the plan, then confirm OpenCode opens. Record the sandbox name.
 2. Make a small tracked-source edit in the guest. Run the project's documented
    build and tests there, recording commands/results and any missing destinations.
@@ -158,6 +158,17 @@ checkout. Run each launcher command from that same clone root:
 
 This test does not establish OAuth refresh after expiry or workspace survival
 after removal. Keep the existing field-test sandboxes intact.
+
+## New agent/profile gates (pending on WSL)
+
+Use a separate disposable clone for each profile. Check the workload, pack list,
+workspace and credential binding at plan/create; never paste tokens into a log.
+For `codex` and `claude`, launch the TUI and find `handoff` in the agent’s skills.
+For both `*-pstack` profiles also find `poteto-help` and check that the Pocock pack
+is absent. For `omo-pocock`, check Orchestrator and the two selected packs. After
+opting into subscription usage, send one minimal request for each new agent,
+then stop and resume from the same workspace. Record the outcome separately
+from Docker builds and offline tests.
 
 ## Run record
 

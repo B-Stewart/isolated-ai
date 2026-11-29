@@ -350,14 +350,14 @@ docker rm -f <container-name>
 
 #### Docker Sandboxes (SBX)
 
-On the Linux/WSL host, `isoai sbx` opens OpenCode in one remembered SBX sandbox
+On the Linux/WSL host, `isoai sbx` opens the selected agent in one remembered SBX sandbox
 per physical working directory. Bare `isoai` still starts the Docker container;
 `--docker` still means host socket access for that container.
 
 **Once per host:** run `./scripts/install-isoai` from the trusted checkout as above.
 Complete [SBX host setup](sbx/README.md#wsl2-host-setup), including
 network policy, [the `sbx-local` Buildx builder and Python 3/PyYAML](sbx/README.md#local-source-testing-no-publishing),
-and [host ChatGPT subscription sign-in](sbx/README.md#openai-subscription-sign-in).
+and [host subscription sign-in for your agent](sbx/README.md#profile-selection).
 Keep this checkout outside your writable projects. The installer records its
 absolute path in `~/.config/isoai/sbx-source` and refuses to replace a different
 trusted source. Existing sandbox snapshots remain usable after updating the launcher.
@@ -365,14 +365,14 @@ trusted source. Existing sandbox snapshots remain usable after updating the laun
 **From the root of your project clone:**
 
 ```bash
-isoai sbx --profile opencode-omo  # prepare, review the SBX plan, create, open OpenCode
+isoai sbx --profile omo-pocock    # prepare, review the SBX plan, create, open OpenCode + OMO
 isoai sbx -- git status           # run a guest command; arguments after -- pass through
 isoai sbx stop                    # retain guest state
 isoai sbx                         # resume OpenCode with the original snapshot
 ```
 
-`opencode` includes Context7, CodeGraph, bundled skills, and the browser CLI;
-`opencode-omo` adds OMO and the [planning skill pack](sbx/docs/skill-packs.md). On first use without `--profile`, a terminal prompts
+Choose `opencode`, `omo-pocock`, `codex`, `claude`, `opencode-pstack`, or `codex-pstack`
+([profile comparison](sbx/README.md#profile-selection)). On first use without `--profile`, a terminal prompts
 for the choice. SBX handles its own approvals. The launcher selects
 `BUILDX_BUILDER=sbx-local` for SBX without changing the globally selected builder.
 It uses local kit sources; no publication or project launcher config is required.

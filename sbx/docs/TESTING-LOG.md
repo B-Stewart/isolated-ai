@@ -958,3 +958,15 @@ skill directories extracted from the built kits matched the installed originals.
 **Pre-merge WSL run remains pending:** follow the [updated launcher test](TESTING.md#launcher-integration)
 with the OMO profile and a fresh disposable clone. The Docker checks establish
 pack contents and parsed search paths, not live SBX skill calls or browser provisioning.
+
+### 2026-11-29 — Six-profile skill matrix (Docker verification)
+
+Built all three workloads and seven mixins through their v3 YAML descriptors.
+All six profile compositions passed the applicable network-disabled image tests;
+the structure, configuration assembly, and installed launcher tests also passed.
+A legacy `opencode-omo` record resumed and stopped using its saved snapshot in
+the recording-CLI test. In separate network-disabled discovery probes, Codex's
+`skills/list` returned `handoff` and `poteto-help` from the pstack composition,
+and Claude Code's initialize response listed `handoff` and `wait-what`. No live
+credentials or inference were used. See the [new profile gates](TESTING.md#new-agentprofile-gates-pending-on-wsl)
+for outstanding WSL launch, subscription routing, and resume checks.

@@ -80,13 +80,14 @@ def locked(path):
         yield
 
 
+def record_paths(directory):
+    yield from directory.glob('environment.json')
+    yield from sorted(directory.glob('environment-*.json'))
+
+
 def saved_profiles(directory, workspace):
-    # Leave the original record and all snapshot paths intact on upgrade.
-    primary = directory / "environment.json"
     saved = {}
-    for path in [primary, *sorted(directory.glob('environment-*.json'))]:
-        if not path.exists():
-            continue
+    for path in record_paths(directory):
         record = json.loads(path.read_text())
         if (not isinstance(record, dict) or record.get("workspace") != str(workspace)
                 or record.get("phase") not in ("ready", "pending") or record.get("profile") not in SAVED_PROFILES
@@ -98,21 +99,25 @@ def saved_profiles(directory, workspace):
     return saved
 
 
+def remembered_workspaces(root):
+    for directory in root.iterdir():
+        if directory.is_dir():
+            for path in record_paths(directory):
+                record = json.loads(path.read_text())
+                other = record.get('workspace') if isinstance(record, dict) else None
+                if not isinstance(other, str) or not Path(other).is_absolute():
+                    raise ValueError(f'invalid saved workspace in {path}; inspect it before retrying')
+                yield Path(other)
+
+
 def overlapping_workspaces(root, workspace, already_remembered):
+    overlaps = {other for other in remembered_workspaces(root)
+                if other.is_relative_to(workspace) or workspace.is_relative_to(other)}
     if not already_remembered:
         for parent in workspace.parents:
-            if (root / workspace_key(parent) / 'environment.json').is_file():
+            if parent in overlaps:
                 raise ValueError(f"parent workspace {parent} has a remembered sandbox; "
                                  f"cd {shlex.quote(str(parent))} and rerun from there")
-    overlaps = set()
-    for path in root.glob('*/environment.json'):
-        record = json.loads(path.read_text())
-        other = record.get('workspace') if isinstance(record, dict) else None
-        if not isinstance(other, str) or not Path(other).is_absolute():
-            raise ValueError(f'invalid saved workspace in {path}; inspect it before retrying')
-        other = Path(other)
-        if other.is_relative_to(workspace) or workspace.is_relative_to(other):
-            overlaps.add(other)
     return overlaps
 
 

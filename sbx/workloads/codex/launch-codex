@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /opt/isoai/bin/launch-with-skills .agents/skills /opt/isoai/codex/bin/codex "$@"

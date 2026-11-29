@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -59,6 +60,13 @@ if os.environ.get('PAUSE_CREATE') and sys.argv[1:3] == ['env', 'create']:
     def test_launch_ignores_project_path(self):
         self.launch('--profile', 'codex', path=str(self.workspace / '.venv/bin'))
         self.assertEqual([call[2] for call in self.calls()], ['plan', 'create', 'run'])
+
+    def test_installed_launcher_ignores_shell_startup_file(self):
+        startup = self.workspace / 'bash-env'
+        startup.write_text('echo unexpected-shell-startup >&2\n')
+        with patch.dict(os.environ, BASH_ENV=str(startup)):
+            stderr = self.launch('--profile', 'codex')
+        self.assertNotIn('unexpected-shell-startup', stderr)
 
     def test_only_selected_profile_and_kits_must_be_valid_before_reservation(self):
         source = self.home / 'trusted'
@@ -216,6 +224,21 @@ if os.environ.get('PAUSE_CREATE') and sys.argv[1:3] == ['env', 'create']:
         self.workspace = child
         self.launch()
         self.assertEqual(self.calls()[-1], child_run)
+
+    def test_surviving_secondary_record_guards_overlapping_mounts(self):
+        self.launch('--profile', 'opencode')
+        self.launch('--profile', 'claude', answer='yes')
+        claude = self.calls()[-1]
+        directory = Path(claude[-1]).parents[2]
+        (directory / 'environment.json').unlink()
+        self.launch()
+        self.assertEqual(self.calls()[-1], claude)
+        before = self.calls()
+        self.assertIn('same writable files', self.launch('--profile', 'codex', status=1))
+        self.workspace /= 'subdir'
+        self.workspace.mkdir()
+        self.assertIn('parent workspace', self.launch('--profile', 'codex', status=1))
+        self.assertEqual(self.calls(), before)
 
     def test_rejected_invocations_do_not_provision(self):
         self.launch("stop", status=1)

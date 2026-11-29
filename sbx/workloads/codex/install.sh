@@ -16,5 +16,4 @@ curl -fsSLO "$release/codex-package_SHA256SUMS"
 grep -F "  $asset" codex-package_SHA256SUMS | sha256sum -c -
 mkdir -p /opt/isoai/codex
 tar -xzf "$asset" --no-same-owner -C /opt/isoai/codex
-ln -s /opt/isoai/codex/bin/codex /usr/local/bin/codex
 rm "$asset" codex-package_SHA256SUMS

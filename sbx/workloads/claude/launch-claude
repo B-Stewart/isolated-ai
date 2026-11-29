@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /opt/isoai/bin/launch-with-skills .claude/skills /opt/isoai/claude/bin/claude "$@"

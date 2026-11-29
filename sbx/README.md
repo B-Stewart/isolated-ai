@@ -122,7 +122,8 @@ The base installs a pinned default Node through mise during the image build.
 `tooling-node` and `tooling-npm` use a separate copy: switching or uninstalling
 a mise-managed Node does not remove the agent runtime. Bun and mise are available independently.
 Login, interactive, and non-interactive Bash shells load the same mise/shim
-setup. The workload exposes `opencode` on PATH as well as through its launcher.
+setup. On a fresh guest, invoking `opencode`, `claude`, or `codex` on PATH runs
+the same configuration or skill setup as starting its workload entrypoint.
 Mise data/config/state are writable by the guest user so project versions can
 be installed later. Project configuration must be reviewed/trusted deliberately;
 the scaffold does not globally trust every checkout or automatically run project

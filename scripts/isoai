@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/bash -p
 
 set -Eeuo pipefail
 
@@ -15,6 +15,8 @@ usage() {
 }
 
 if [[ ${1:-} == sbx ]]; then
+  # The shebang skips inherited Bash startup hooks; omit them for SBX children too.
+  unset BASH_ENV ENV
   shift
   helper=$(/usr/bin/dirname -- "${BASH_SOURCE[0]}")/isoai-sbx.py
   if [[ ! -f $helper ]]; then

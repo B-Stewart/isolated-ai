@@ -22,4 +22,4 @@ jq -e '
   end
 ' "$auth" > "$payload"
 # Import skips this stable ID when present, preserving OpenCode-refreshed expiry.
-/opt/isoai/opencode/bin/opencode auth import --standalone "$payload" >/dev/null
+"$1" auth import --standalone "$payload" >/dev/null

@@ -65,13 +65,15 @@ class SandboxImageTests(unittest.TestCase):
         common = {"agent-browser", "handoff", "diagnosing-bugs", "wait-what", "thermo-nuclear-code-quality-review"}
         for profile in ("codex", "codex-pstack", "claude"):
             with self.subTest(profile=profile):
-                root = ".claude" if profile == "claude" else ".agents"
+                agent = "claude" if profile == "claude" else "codex"
+                root = ".claude" if agent == "claude" else ".agents"
                 entrypoint = json.loads(docker('image', 'inspect', '--format', '{{json .Config.Entrypoint}}', self.images[profile]))
                 script = f"""
                     test "$(id -u)" = 1000
                     test ! -e /opt/isoai/runtime/assemble-opencode.mjs
                     test ! -e /opt/isoai/opencode/base.json
-                    {shlex.join(entrypoint)} --version >&2
+                    {agent} --version >&2
+                    test -s "$HOME/{root}/skills/handoff/SKILL.md"
                     {shlex.join(entrypoint)} --version >&2
                     cd "$HOME/{root}/skills"
                     for d in *; do test -s "$d/SKILL.md" && echo "$d"; done
@@ -100,7 +102,7 @@ class SandboxImageTests(unittest.TestCase):
         for variant, image in self.opencode_images():
             with self.subTest(profile=variant):
                 result = json.loads(self.guest(image, """
-                    /opt/isoai/runtime/launch-opencode debug config > /tmp/parsed.json
+                    opencode debug config > /tmp/parsed.json
                     tooling-node -e '
                         const fs = require("node:fs");
                         const read = p => JSON.parse(fs.readFileSync(p, "utf8"));
@@ -210,7 +212,7 @@ class SandboxImageTests(unittest.TestCase):
                     cat > "$HOME/.local/share/opencode/sbx-openai.json" <<'EOF'
 {"openai":{"type":"oauth","access":"oai-oat01-proxy-managed","refresh":"oai-ort01-proxy-managed","expires":4102444800000}}
 EOF
-                    /opt/isoai/runtime/launch-opencode debug config >/dev/null
+                    opencode debug config >/dev/null
                     /opt/isoai/runtime/launch-opencode debug config >/dev/null
                     opencode auth export --standalone
                 """))
@@ -235,6 +237,7 @@ EOF
                 exit 1
             fi
             grep -q 'Expected SBX-managed OpenAI OAuth sentinels' /tmp/error
+            rm "$HOME/.local/share/opencode/sbx-openai.json"
             test "$(opencode auth export --standalone)" = '[]'
         """)
 

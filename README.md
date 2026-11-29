@@ -350,8 +350,8 @@ docker rm -f <container-name>
 
 #### Docker Sandboxes (SBX)
 
-On the Linux/WSL host, `isoai sbx` opens the selected agent in one remembered SBX sandbox
-per physical working directory. Bare `isoai` still starts the Docker container;
+On the Linux/WSL host, `isoai sbx` remembers one sandbox per profile in each
+physical working directory. Bare `isoai` still starts the Docker container;
 `--docker` still means host socket access for that container.
 
 **Once per host:** run `./scripts/install-isoai` from the trusted checkout as above.
@@ -366,9 +366,9 @@ trusted source. Existing sandbox snapshots remain usable after updating the laun
 
 ```bash
 isoai sbx --profile omo-pocock    # prepare, review the SBX plan, create, open OpenCode + OMO
-isoai sbx -- git status           # run a guest command; arguments after -- pass through
-isoai sbx stop                    # retain guest state
-isoai sbx                         # resume OpenCode with the original snapshot
+isoai sbx --profile omo-pocock -- git status
+isoai sbx --profile omo-pocock stop  # retain guest state
+isoai sbx --profile omo-pocock       # resume with the same snapshot
 ```
 
 Choose `opencode`, `omo-pocock`, `codex`, `claude`, `opencode-pstack`, or `codex-pstack`
@@ -379,17 +379,21 @@ It uses local kit sources; no publication or project launcher config is required
 The SBX guest gets the workspace, not the Docker launcher's host agent-state,
 SSH relay, or Docker socket mounts.
 
+When a workspace already has a sandbox, requesting a **new** profile prompts
+before creation. Sandboxes have separate guest state but share the same writable
+checkout (including Git state). Press Enter to cancel; use a separate clone when
+you want independent edits. With one sandbox, `--profile` is optional; with
+several, specify it when launching, running a guest command, or stopping.
+
 Keep `~/.local/state/isoai/sbx/` between runs. Each workspace's directory holds
-its own sandbox record. If you launch from a subdirectory with no record of its
+a record and kit snapshot per profile. If you launch from a subdirectory with no record of its
 own, the launcher points you back to the nearest remembered parent workspace.
-The record consists of
-`environment.json` (workspace, sandbox name, profile, bundle, creation phase)
-and its kit snapshot. A failed plan/create leaves the record pending; rerunning
+The first record stays in `environment.json`; additional records use
+`environment-<profile>.json`. A failed plan/create leaves the record pending; rerunning
 uses the same snapshot and name. Inspect any SBX error before retrying a partial
 creation. Once created, resumes need the installed launcher and snapshot, not
 the source checkout. Updating the trusted checkout affects new preparations only.
-A different `--profile` is refused; use a separate clone to try another. The
-launcher does not remove sandboxes or adopt previously created field tests.
+The launcher does not remove sandboxes or adopt previously created field tests.
 
 For browser provisioning and diagnostics, see the [SBX guide](sbx/README.md).
 The [launcher field test](sbx/docs/TESTING.md#launcher-integration) covers

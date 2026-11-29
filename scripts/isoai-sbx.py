@@ -1,4 +1,4 @@
-"""Host launcher for one persistent SBX environment per physical workspace."""
+"""Host launcher for persistent, per-profile SBX environments in a workspace."""
 
 import argparse
 import fcntl
@@ -20,8 +20,8 @@ SAVED_PROFILES = (*PROFILES, "opencode-omo")
 
 def arguments(argv):
     parser = argparse.ArgumentParser(prog="isoai sbx", allow_abbrev=False,
-                                     usage="%(prog)s [--profile PROFILE] [-- COMMAND ...] | stop")
-    parser.add_argument("--profile", choices=PROFILES, help="profile for this workspace")
+                                     usage="%(prog)s [--profile PROFILE] [stop | -- COMMAND ...]")
+    parser.add_argument("--profile", choices=SAVED_PROFILES, help="profile for this workspace (opencode-omo: saved sandboxes only)")
     parser.add_argument("action", nargs="?", choices=["stop"])
     command = []
     if "--" in argv:
@@ -30,8 +30,8 @@ def arguments(argv):
         if not command:
             parser.error("-- requires a guest command")
     args = parser.parse_args(argv)
-    if args.action and (command or args.profile):
-        parser.error("stop takes no options or command")
+    if args.action and command:
+        parser.error("stop takes no guest command")
     return args, command
 
 
@@ -76,6 +76,47 @@ def save(path, record):
     temporary.replace(path)
 
 
+def select_environment(directory, workspace, requested, stopping, source, config):
+    # Leave the original record and all snapshot paths intact on upgrade.
+    primary = directory / "environment.json"
+    saved = {}
+    for path in [primary, *sorted(directory.glob('environment-*.json'))]:
+        if not path.exists():
+            continue
+        record = json.loads(path.read_text())
+        if (not isinstance(record, dict) or record.get("workspace") != str(workspace)
+                or record.get("phase") not in ("ready", "pending") or record.get("profile") not in SAVED_PROFILES
+                or not re.fullmatch(r"sbx-local-[a-z0-9_]+", str(record.get("bundle")))
+                or record.get("name") != sandbox_name(directory.name, record['bundle'])
+                or record['profile'] in saved):
+            raise ValueError(f"invalid saved environment in {path}; inspect it before retrying")
+        saved[record['profile']] = (path, record)
+
+    choices = ', '.join(saved)
+    if requested is None and saved:
+        if len(saved) > 1:
+            raise ValueError(f"multiple sandboxes share {workspace}; choose --profile from: {choices}")
+        return next(iter(saved.values()))
+    if requested in saved:
+        return saved[requested]
+    if stopping:
+        raise ValueError(f"no remembered sandbox for {requested}; available: {choices}")
+    if requested == 'opencode-omo':
+        raise ValueError("opencode-omo is for existing snapshots only; use omo-pocock for a new sandbox")
+    if saved:
+        print(f"This workspace already has: {choices}. A new {requested} sandbox would share "
+              f"the same writable files in {workspace}; edits in either are visible to both.", file=sys.stderr)
+        if not sys.stdin.isatty():
+            raise ValueError("rerun in a terminal to confirm creating another sandbox")
+        print(f"Create the {requested} sandbox? [y/N] ", end='', file=sys.stderr, flush=True)
+        if sys.stdin.readline().strip().lower() not in ('y', 'yes'):
+            raise ValueError("cancelled; no sandbox created")
+    path = directory / f'environment-{requested}.json' if saved else primary
+    record = prepare(directory, workspace, requested, source, config)
+    save(path, record)  # Retain the same identity even after an interrupted create.
+    return path, record
+
+
 def launch():
     args, command = arguments(sys.argv[1:])
     if not shutil.which("sbx"):
@@ -109,18 +150,7 @@ def launch():
     # Serialize first creation, but never hold the lock during an agent session.
     with (directory / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if path.exists():
-            record = json.loads(path.read_text())
-        else:
-            record = prepare(directory, workspace, args.profile, source, config)
-            save(path, record)  # Retain the same identity even after an interrupted create.
-        if (not isinstance(record, dict) or record.get("workspace") != str(workspace)
-                or record.get("phase") not in ("ready", "pending") or record.get("profile") not in SAVED_PROFILES
-                or not re.fullmatch(r"sbx-local-[a-z0-9_]+", str(record.get("bundle")))
-                or record.get("name") != sandbox_name(key, record['bundle'])):
-            raise ValueError(f"invalid saved environment in {path}; inspect it before retrying")
-        if args.profile and args.profile != record['profile']:
-            raise ValueError(f"workspace already uses {record['profile']}; use a separate clone for {args.profile}")
+        path, record = select_environment(directory, workspace, args.profile, args.action == 'stop', source, config)
         name = record["name"]
         if args.action == "stop":
             invocation = ["sbx", "stop", name]

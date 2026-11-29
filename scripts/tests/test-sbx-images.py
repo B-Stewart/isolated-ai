@@ -57,6 +57,12 @@ class SandboxImageTests(unittest.TestCase):
     def opencode_images(self):
         return [(name, self.images[name]) for name in ("opencode", "omo-pocock", "opencode-pstack")]
 
+    def test_codex_managed_daemon_starts(self):
+        self.guest(self.images['codex-pstack'], '''
+            /opt/isoai/runtime/launch-native-agent codex app-server daemon start
+            codex app-server daemon stop
+        ''')
+
     def test_native_agent_entrypoints_and_skill_discovery_roots(self):
         common = {"agent-browser", "handoff", "diagnosing-bugs", "wait-what", "thermo-nuclear-code-quality-review"}
         for profile in ("codex", "codex-pstack", "claude"):

@@ -7,7 +7,7 @@ usage() {
   printf '       isoai [--code|-c] [--docker|-d] [--image gd|-i gd] [-- <command> [args...]]\n'
   printf '       isoai [--code|-c] [--docker|-d] [--image=gd|-i=gd] [-- <command> [args...]]\n'
   printf '       isoai sbx [--profile PROFILE] [-- <command> [args...]] (see isoai sbx --help)\n'
-  printf '       isoai sbx stop\n'
+  printf '       isoai sbx [--profile PROFILE] stop\n'
   printf '\n'
   printf 'Launches an isolated-ai container (default image: braydens/agentic-base:latest).\n'
   printf 'The only supported image selector is gd (braydens/agentic-gamedev:latest).\n'

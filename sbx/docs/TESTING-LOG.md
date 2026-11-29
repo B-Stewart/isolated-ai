@@ -970,3 +970,16 @@ the recording-CLI test. In separate network-disabled discovery probes, Codex's
 and Claude Code's initialize response listed `handoff` and `wait-what`. No live
 credentials or inference were used. See the [new profile gates](TESTING.md#new-agentprofile-gates-pending-on-wsl)
 for outstanding WSL launch, subscription routing, and resume checks.
+
+### 2026-11-29 — Codex managed daemon needs `ps`
+
+The operator reported that `omo-pocock` worked on WSL; `codex-pstack` opened
+but exited while recording its managed app-server PID. Reproduced the same
+`failed to invoke ps` error with `codex app-server daemon start` as the guest
+user in the network-disabled Docker composition (Codex 0.172.0). The Codex
+workload now installs Debian `procps`. The same regression test started and
+stopped the daemon after rebuilding the v3 kit. On WSL, the operator confirmed
+that a freshly recreated `codex-pstack` sandbox opened normally without
+`--no-daemon` or the `ps` error. The operator confirmed that the Codex skill
+picker showed both `handoff` (common) and `poteto-help` (pstack). Subscription
+inference and stop/resume in this WSL sandbox remain pending.

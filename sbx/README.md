@@ -46,7 +46,8 @@ host, bind the subscription for the selected agent before creating its sandbox:
 `sbx secret set openai --oauth` for OpenCode or Codex, or `sbx secret set anthropic --oauth`
 for Claude Code. Approve the binding during creation. Codex uses the ChatGPT endpoint;
 Claude Code reads an SBX-rendered sentinel credential in its guest home. Keep normal
-agent approval and workspace trust prompts. Use a fresh clone to try another profile.
+agent approval and workspace trust prompts. A new profile can share the same clone
+after confirmation; use separate clones for independent edits.
 Previously created `opencode-omo` snapshots still resume with bare `isoai sbx`.
 The research behind the custom-base decision is in
 [the image analysis](docs/opencode-image-analysis.md).

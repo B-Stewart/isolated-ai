@@ -1,5 +1,10 @@
 #!/bin/bash
 set -euo pipefail
+# Codex prefers system bwrap; its managed app-server uses ps to identify its process.
+apt-get update
+apt-get install -y --no-install-recommends bubblewrap procps
+rm -rf /var/lib/apt/lists/*
+
 major=0
 version=$(git ls-remote --tags --refs https://github.com/openai/codex.git "refs/tags/rust-v$major.*" |
     sed -n 's|^.*refs/tags/rust-v||p' | grep -E "^$major\\.[0-9]+\\.[0-9]+$" | sort -V | tail -1)

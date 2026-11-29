@@ -2,6 +2,7 @@
 
 import json
 import os
+import pty
 from pathlib import Path
 import subprocess
 import tempfile
@@ -33,11 +34,17 @@ if os.environ.get('FAIL') in sys.argv[1:3]: sys.exit(37)
 ''')
         sbx.chmod(0o700)
 
-    def launch(self, *args, fail="", status=0):
+    def launch(self, *args, fail="", status=0, answer=None):
         env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}", HOME=str(self.home),
                    LOG=str(self.log), FAIL=fail, BUILDX_BUILDER="wrong")
+        stdin = subprocess.DEVNULL
+        if answer is not None:
+            master, stdin = pty.openpty()
+            self.addCleanup(os.close, master)
+            self.addCleanup(os.close, stdin)
+            os.write(master, (answer + '\n').encode())
         result = subprocess.run([self.bin / "isoai", "sbx", *args], cwd=self.workspace, env=env,
-                                stdin=subprocess.DEVNULL, capture_output=True, text=True)
+                                stdin=stdin, capture_output=True, text=True, timeout=20)
         self.assertEqual(result.returncode, status, result.stderr)
         return result.stderr
 
@@ -72,7 +79,7 @@ if os.environ.get('FAIL') in sys.argv[1:3]: sys.exit(37)
         self.launch("--", "a b", "--profile", "", "*", fail="exec", status=37)
         self.assertEqual(self.calls()[3:], [["sbx-local", "stop", name], run,
                          ["sbx-local", "env", "exec", "-i", *options, "--", "a b", "--profile", "", "*"]])
-        self.assertIn("already uses omo-pocock", self.launch("--profile", "opencode", status=1))
+        self.assertIn("rerun in a terminal", self.launch("--profile", "opencode", status=1))
         Path(profile).unlink()
         self.assertIn("saved profile missing", self.launch(status=1))
         self.assertEqual(len(self.calls()), 6)
@@ -87,6 +94,36 @@ if os.environ.get('FAIL') in sys.argv[1:3]: sys.exit(37)
         calls = self.calls()
         self.assertEqual([c[2] for c in calls], ["plan", "plan", "create", "plan", "create", "run"])
         self.assertTrue(all(c[3:] == calls[0][3:] for c in calls))
+
+    def test_additional_profile_requires_confirmation_then_has_independent_lifecycle(self):
+        self.launch('--profile', 'opencode')
+        first = self.calls()[-1]
+        directory = next(self.home.glob('.local/state/isoai/sbx/*'))
+        original_files = set(directory.iterdir())
+        for answer in ('', 'no'):
+            warning = self.launch('--profile', 'omo-pocock', answer=answer, status=1)
+            self.assertIn('same writable files', warning)
+            self.assertIn('[y/N]', warning)
+            self.assertEqual(set(directory.iterdir()), original_files)
+        self.launch('--profile', 'omo-pocock', 'stop', status=1)
+        self.assertEqual(len(self.calls()), 3)
+
+        self.launch('--profile', 'omo-pocock', answer='yes', fail='create', status=37)
+        self.config.unlink()  # Retry and resume both profiles from the saved snapshots.
+        self.launch('--profile', 'omo-pocock')
+        second = self.calls()[-1]
+        self.assertEqual(self.calls()[3][3:], second[3:])
+        self.assertEqual(first[3:6], second[3:6])  # Identical workspace mount.
+        self.assertNotEqual(first[-2], second[-2])  # Different SBX names.
+        self.assertNotEqual(Path(first[-1]).parents[1], Path(second[-1]).parents[1])
+        for args in [(), ('stop',), ('--', 'git', 'diff')]:
+            self.assertIn('choose --profile', self.launch(*args, status=1))
+        self.launch('--profile', 'opencode')
+        self.assertEqual(self.calls()[-1], first)
+        self.launch('--profile', 'omo-pocock', '--', 'pwd')
+        self.assertEqual(self.calls()[-1], ['sbx-local', 'env', 'exec', '-i', *second[3:], '--', 'pwd'])
+        self.launch('--profile', 'omo-pocock', 'stop')
+        self.assertEqual(self.calls()[-1], ['sbx-local', 'stop', second[-2]])
 
     def test_renamed_profile_resumes_an_old_snapshot(self):
         self.launch("--profile", "omo-pocock")

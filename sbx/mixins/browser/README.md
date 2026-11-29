@@ -1,6 +1,6 @@
 # Browser mixin provisioning
 
-Installs the `agent-browser` CLI from the major selected in [versions.env](../../base/versions.env) and exposes it at
+Installs the `agent-browser` CLI from the major selected in [install.sh](install.sh) and exposes it at
 `/opt/isoai/mixins/browser/bin/agent-browser`, also exposed on PATH.
 Provisioning remains an explicit guest operation; image builds and sandbox
 startup install neither the browser nor its Linux libraries.

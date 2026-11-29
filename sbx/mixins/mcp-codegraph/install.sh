@@ -1,9 +1,8 @@
 #!/bin/bash
 set -euo pipefail
-. /opt/isoai/versions.env
 root=/opt/isoai/mixins/codegraph
 mkdir -p "$root/vendor"
-/opt/isoai/bin/tooling-npm install --prefix "$root/vendor" --no-audit --no-fund "@colbymchenry/codegraph@${CODEGRAPH_MAJOR}"
+/opt/isoai/bin/tooling-npm install --prefix "$root/vendor" --no-audit --no-fund @colbymchenry/codegraph@1
 /opt/isoai/bin/tooling-npm ls --prefix "$root/vendor" --depth=0
 cat > "$root/codegraph" <<'EOF'
 #!/bin/bash

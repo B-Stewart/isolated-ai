@@ -1,8 +1,9 @@
 ARG BASE_IMAGE=local/isoai-sbx-base:scaffold
 FROM ${BASE_IMAGE}
 USER root
+ARG OPENCODE_MAJOR
 COPY install.sh /tmp/install-opencode.sh
-RUN HOME=/tmp/isoai-opencode-install /bin/bash /tmp/install-opencode.sh \
+RUN HOME=/tmp/isoai-opencode-install /bin/bash /tmp/install-opencode.sh "$OPENCODE_MAJOR" \
     && rm -rf /tmp/isoai-opencode-install /tmp/install-opencode.sh
 COPY files/fragments/10-opencode.json /opt/isoai/opencode/fragments.d/10-opencode.json
 COPY --chmod=0755 files/import-sbx-oauth.sh /opt/isoai/opencode/import-sbx-oauth

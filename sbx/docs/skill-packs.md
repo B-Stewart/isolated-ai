@@ -25,19 +25,19 @@ Installing skills does not grant a child agent permission to use them.
 
 ## Update a pack
 
-Use an empty temporary directory, copy in **one pack's** lockfile, and source
-`sbx/base/versions.env` from the trusted checkout. For example:
+Use an empty temporary directory, copy in **one pack's** lockfile, and use the
+`skills@…` selector from that pack's Dockerfile. For example:
 
 ```bash
 # Start at the repository root. Edit the pack/source/skill choices as needed.
 pack="$PWD/sbx/mixins/skills-engineering"
-. sbx/base/versions.env
+cli=skills@1  # Match --package in the selected pack's Dockerfile.
 work=$(mktemp -d)
 cp "$pack/skills-lock.json" "$work/"
 cd "$work"
-npx --yes "skills@$SKILLS_CLI_MAJOR" install --agent opencode --frozen-lockfile
+npx --yes "$cli" install --agent opencode --frozen-lockfile
 # Add or replace a skill at a deliberately selected upstream commit:
-# npx --yes "skills@$SKILLS_CLI_MAJOR" add https://github.com/OWNER/REPO/tree/COMMIT -a opencode -s NAME -y
+# npx --yes "$cli" add https://github.com/OWNER/REPO/tree/COMMIT -a opencode -s NAME -y
 diff -u "$pack/skills-lock.json" skills-lock.json
 ```
 

@@ -1,9 +1,8 @@
 #!/bin/bash
 set -euo pipefail
-. /opt/isoai/versions.env
 root=/opt/isoai/mixins/browser
 mkdir -p "$root/vendor" "$root/bin"
-/opt/isoai/bin/tooling-npm install --prefix "$root/vendor" --no-audit --no-fund "agent-browser@${AGENT_BROWSER_MAJOR}"
+/opt/isoai/bin/tooling-npm install --prefix "$root/vendor" --no-audit --no-fund agent-browser@0
 /opt/isoai/bin/tooling-npm ls --prefix "$root/vendor" --depth=0
 cat > "$root/bin/agent-browser" <<'EOF'
 #!/bin/bash

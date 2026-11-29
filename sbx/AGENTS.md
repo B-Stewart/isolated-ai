@@ -11,7 +11,7 @@ snapshots from this directory; see the [launcher guide](../README.md#docker-sand
 - Keep OpenCode usable without OMO-slim. Profiles select the desired workload
   and mixins; changing that selection requires a new or recreated sandbox.
 - Prefer maintained native release binaries when available. Select supported
-  majors in `base/versions.env` and verify resolved archives against upstream
+  majors in the installing kit (`base/versions.env` for base tools only) and verify resolved archives against upstream
   checksums. Freeze skill **content** in each external pack's `skills-lock.json`.
   Use Bun/Node packages when no
   suitable release binary exists; validate their actual installation and runtime

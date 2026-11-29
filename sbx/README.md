@@ -36,8 +36,23 @@ The research behind the custom-base decision is in
 
 ### Installation policy
 
-Edit [base/versions.env](base/versions.env) to change supported majors. On an
-uncached build, native installers select stable tags in that major and verify
+Each kit owns the major of the tool it installs:
+
+| Tool | Where to change the selector |
+| --- | --- |
+| Bun, mise, Node, GitHub CLI | [Base selectors](base/versions.env) |
+| OpenCode | [`opencode_major` workload argument](workloads/opencode/opencode.yaml) |
+| Context7 and CodeGraph | [Context7 installer](mixins/mcp-context7/install.sh), [CodeGraph installer](mixins/mcp-codegraph/install.sh) |
+| Browser CLI and OMO | [Browser installer](mixins/browser/install.sh), [OMO installer](mixins/omo/install.sh) |
+| Skills CLI | The selected [skill pack](docs/skill-packs.md)'s Dockerfile |
+
+Both shipped profiles inherit the OpenCode workload default. To try another
+published major in one profile, set `opencode_major` (a quoted integer) under
+`args` on that profile's `../workloads/opencode` kit entry, alongside `base_image`.
+Prepare fresh kits and use a new sandbox; each sandbox installs one major.
+Verify config parsing, OAuth import, and any selected plugins for that major.
+
+On an uncached build, native installers select stable tags in the chosen major and verify
 the archive's upstream SHA-256; mise selects Node within its major. `gh` comes
 from the selected Debian release. Each npm CLI installs at `package@major`
 into its kit-owned prefix, exposes a wrapper on PATH, and logs the resolved

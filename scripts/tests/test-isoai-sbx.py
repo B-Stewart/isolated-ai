@@ -4,6 +4,7 @@ import json
 import os
 import pty
 from pathlib import Path
+import select
 import shutil
 import subprocess
 import tempfile
@@ -32,6 +33,9 @@ import json, os, sys
 with open(os.environ['LOG'], 'a') as log:
     print(json.dumps([os.environ['BUILDX_BUILDER'], *sys.argv[1:]]), file=log)
 if os.environ.get('FAIL') in sys.argv[1:3]: sys.exit(37)
+if os.environ.get('PAUSE_CREATE') and sys.argv[1:3] == ['env', 'create']:
+    print('creating', flush=True)
+    sys.stdin.readline()
 ''')
         sbx.chmod(0o700)
 
@@ -152,6 +156,23 @@ if os.environ.get('FAIL') in sys.argv[1:3]: sys.exit(37)
         self.assertEqual(self.calls()[-1], ['sbx-local', 'env', 'exec', '-i', *second[3:], '--', 'pwd'])
         self.launch('--profile', 'omo-pocock', 'stop')
         self.assertEqual(self.calls()[-1], ['sbx-local', 'stop', second[-2]])
+
+    def test_ready_profile_executes_while_sibling_is_creating(self):
+        self.launch('--profile', 'codex')
+        # Reserve the second profile, then retry without an interactive prompt.
+        self.launch('--profile', 'opencode', answer='yes', fail='plan', status=37)
+        env = dict(os.environ, HOME=str(self.home), LOG=str(self.log), PAUSE_CREATE='1')
+        with subprocess.Popen([self.bin / 'isoai', 'sbx', '--profile', 'opencode'],
+                              env=env, cwd=self.workspace, stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as creating:
+            try:
+                self.assertTrue(select.select([creating.stdout], [], [], 10)[0], 'create did not start')
+                self.assertEqual(creating.stdout.readline(), 'creating\n')
+                self.launch('--profile', 'codex', '--', 'pwd')
+                self.assertEqual(self.calls()[-1][2], 'exec')
+            finally:
+                _, error = creating.communicate(input='continue\n', timeout=10)
+            self.assertEqual(creating.returncode, 0, error)
 
     def test_renamed_profile_resumes_an_old_snapshot(self):
         self.launch("--profile", "omo-pocock")

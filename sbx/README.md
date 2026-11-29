@@ -82,8 +82,8 @@ a cache hit or sandbox restart does not update the installation. Verify both
 profiles before promoting refreshed kits, especially OpenCode/OMO compatibility.
 
 The base installs a pinned default Node through mise during the image build.
-`tooling-node` and `tooling-npm` use that fixed installation, regardless of a
-project's selected Node version. Bun and mise are available independently.
+`tooling-node` and `tooling-npm` use a separate copy: switching or uninstalling
+a mise-managed Node does not remove the agent runtime. Bun and mise are available independently.
 Login, interactive, and non-interactive Bash shells load the same mise/shim
 setup. The workload exposes `opencode` on PATH as well as through its launcher.
 Mise data/config/state are writable by the guest user so project versions can

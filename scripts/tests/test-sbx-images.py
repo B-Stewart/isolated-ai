@@ -191,6 +191,17 @@ class SandboxImageTests(unittest.TestCase):
             done
         """)
 
+    def test_opencode_survives_mise_node_removal(self):
+        self.guest(self.images['opencode'], """
+            version=$(tooling-node -p process.versions.node)
+            project_node=$(mise where "node@$version")
+            mise uninstall "node@$version"
+            test ! -e "$project_node"
+            test "$(tooling-node -p process.versions.node)" = "$version"
+            tooling-npm --version
+            /opt/isoai/runtime/launch-opencode debug config >/dev/null
+        """)
+
     def test_sbx_oauth_import_into_existing_database_is_idempotent(self):
         for variant, image in self.opencode_images():
             with self.subTest(profile=variant):

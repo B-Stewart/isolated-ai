@@ -45,9 +45,9 @@ class SandboxConfigTests(unittest.TestCase):
                     self.assertEqual(load_yaml(descriptor)["schemaVersion"], "3")
                     self.assertTrue(descriptor.read_text().startswith("# syntax=docker/sandbox-kit:3\n"))
                     dockerfile = descriptor.with_suffix(".dockerfile").read_text()
-                    self.assertNotIn("BASE_IMAGE", dockerfile)
-                    self.assertIn("FROM debian:bookworm-slim AS isoai-local-base", dockerfile)
-                    self.assertIn("FROM isoai-local-base", dockerfile)
+                    original_kit = profile_path.parent / kit['source'] / f'{directory.name}.dockerfile'
+                    self.assertTrue(dockerfile.endswith(original_kit.read_text()))
+                    self.assertIn((SBX / 'base/agentic-sbx-base.dockerfile').read_text(), dockerfile)
                     self.assertEqual((directory / "base/install-base.sh").read_bytes(),
                                      (SBX / "base/install-base.sh").read_bytes())
             # The checked-in profiles retain the published-base override.

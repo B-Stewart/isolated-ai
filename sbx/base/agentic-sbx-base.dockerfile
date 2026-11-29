@@ -1,4 +1,4 @@
-FROM debian:bookworm-slim
+FROM debian:bookworm-slim AS isoai-local-base
 
 ARG BUN_VERSION=""
 ARG BUN_SHA256=""
@@ -35,8 +35,7 @@ RUN test -w "$MISE_DATA_DIR" \
     && test -w "$MISE_STATE_DIR" \
     && test "$(node --version)" = "$(tooling-node --version)" \
     && tooling-node --version \
-    && tooling-npm --version \
-    && test "$(mise where node)" = "$(readlink -f /opt/isoai/tooling/node)"
+    && tooling-npm --version
 WORKDIR /workspace
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["bash"]

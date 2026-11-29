@@ -44,7 +44,8 @@ mise use --global --pin "node@${node_version:-$NODE_MAJOR}"
 mise reshim
 node_dir=$(mise where node)
 mkdir -p /opt/isoai/tooling
-ln -s "$node_dir" /opt/isoai/tooling/node
+# Project mise installs can be uninstalled or pruned by the guest.
+cp -a "$node_dir/." /opt/isoai/tooling/node
 cat > /opt/isoai/bin/tooling-node <<'EOF'
 #!/bin/sh
 exec /opt/isoai/tooling/node/bin/node "$@"

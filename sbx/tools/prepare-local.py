@@ -44,19 +44,15 @@ def prepare_kit(relative, destination, base_stage):
     write_yaml(descriptor, document, frontend=True)
 
     dockerfile = descriptor.with_suffix('.dockerfile')
-    original = dockerfile.read_text()
-    declaration = 'ARG BASE_IMAGE=local/isoai-sbx-base:scaffold\n'
-    if not original.startswith(declaration) or 'FROM ${BASE_IMAGE}' not in original:
-        raise ValueError(f'Unexpected base-image wiring in {dockerfile}')
-    body = original.removeprefix(declaration).replace('FROM ${BASE_IMAGE}', 'FROM isoai-local-base')
-    dockerfile.write_text(base_stage + '\n' + body)
+    dockerfile.write_text(base_stage + '\n' + dockerfile.read_text())
     shutil.copytree(SOURCE / 'base', directory / 'base')
 
 
 def prepare(destination, profile=None):
     base = (SOURCE / "base/agentic-sbx-base.dockerfile").read_text()
-    first, rest = base.split("\n", 1)
-    base_stage = first + " AS isoai-local-base\n" + rest
+    # Only ARGs before the first FROM select images. In local builds this
+    # preamble selects the embedded stage; standalone kits keep their default.
+    base_stage = 'ARG BASE_IMAGE=isoai-local-base\n' + base
     profiles = SOURCE / 'profiles'
     (destination / 'profiles').mkdir()
     prepared = set()

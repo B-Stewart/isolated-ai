@@ -185,7 +185,7 @@ def launch():
     root.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, BUILDX_BUILDER="sbx-local")
     path = select_environment(directory, workspace, args.profile, args.action == 'stop', source, config)
-    with locked(directory / 'lock'):
+    with locked(path.with_suffix('.lock')):
         record = json.loads(path.read_text())
         name = record["name"]
         if args.action == "stop":

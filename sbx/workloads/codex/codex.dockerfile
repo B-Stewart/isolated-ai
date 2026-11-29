@@ -6,5 +6,5 @@ RUN bash /tmp/install-codex.sh && rm /tmp/install-codex.sh
 USER agent
 RUN mkdir -p "$HOME/.codex" && codex --version
 COPY --chown=agent:agent config.toml /home/agent/.codex/config.toml
-ENTRYPOINT ["/opt/isoai/runtime/launch-native-agent", "codex"]
+ENTRYPOINT ["/opt/isoai/bin/launch-with-skills", ".agents/skills", "/usr/local/bin/codex"]
 CMD []

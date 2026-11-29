@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 
 set -Eeuo pipefail
 
@@ -16,12 +16,12 @@ usage() {
 
 if [[ ${1:-} == sbx ]]; then
   shift
-  helper=$(dirname -- "${BASH_SOURCE[0]}")/isoai-sbx.py
+  helper=$(/usr/bin/dirname -- "${BASH_SOURCE[0]}")/isoai-sbx.py
   if [[ ! -f $helper ]]; then
     printf 'isoai: install isoai-sbx.py next to the launcher for SBX support\n' >&2
     exit 1
   fi
-  exec python3 -I "$helper" "$@"
+  exec /usr/bin/python3 -I "$helper" "$@"
 fi
 
 launch_code=false

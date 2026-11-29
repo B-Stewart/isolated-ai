@@ -33,51 +33,64 @@ def check_skill_names(profile, kits):
             owners[name] = source.name
 
 
-def prepare(destination):
+def prepare_kit(relative, destination, base_stage):
+    directory = destination / relative
+    shutil.copytree(SOURCE / relative, directory)
+    descriptor = directory / f'{directory.name}.yaml'
+    document = yaml.safe_load(descriptor.read_text())
+    del document['args']['base_image']
+    if not document['args']:
+        del document['args']
+    write_yaml(descriptor, document, frontend=True)
+
+    dockerfile = descriptor.with_suffix('.dockerfile')
+    original = dockerfile.read_text()
+    declaration = 'ARG BASE_IMAGE=local/isoai-sbx-base:scaffold\n'
+    if not original.startswith(declaration) or 'FROM ${BASE_IMAGE}' not in original:
+        raise ValueError(f'Unexpected base-image wiring in {dockerfile}')
+    body = original.removeprefix(declaration).replace('FROM ${BASE_IMAGE}', 'FROM isoai-local-base')
+    dockerfile.write_text(base_stage + '\n' + body)
+    shutil.copytree(SOURCE / 'base', directory / 'base')
+
+
+def prepare(destination, profile=None):
     base = (SOURCE / "base/agentic-sbx-base.dockerfile").read_text()
     first, rest = base.split("\n", 1)
     base_stage = first + " AS isoai-local-base\n" + rest
-    for group in ("workloads", "mixins", "profiles"):
-        shutil.copytree(SOURCE / group, destination / group)
-
-    for descriptor in sorted(destination.glob("*/*/*.yaml")):
-        document = yaml.safe_load(descriptor.read_text())
-        if "base_image" not in document.get("args", {}):
-            continue
-        del document["args"]["base_image"]
-        if not document["args"]:
-            del document["args"]
-        write_yaml(descriptor, document, frontend=True)
-
-        dockerfile = descriptor.with_suffix(".dockerfile")
-        original = dockerfile.read_text()
-        declaration = "ARG BASE_IMAGE=local/isoai-sbx-base:scaffold\n"
-        if not original.startswith(declaration) or "FROM ${BASE_IMAGE}" not in original:
-            raise ValueError(f"Unexpected base-image wiring in {dockerfile}")
-        body = original.removeprefix(declaration).replace(
-            "FROM ${BASE_IMAGE}", "FROM isoai-local-base"
-        )
-        dockerfile.write_text(base_stage + "\n" + body)
-        for directory in ("base", "runtime"):
-            shutil.copytree(SOURCE / directory, descriptor.parent / directory)
-
-    for profile in sorted((destination / "profiles").glob("*.yaml")):
-        document = yaml.safe_load(profile.read_text())
-        check_skill_names(profile, document['kits'])
+    profiles = SOURCE / 'profiles'
+    (destination / 'profiles').mkdir()
+    prepared = set()
+    for path in ([profiles / f'{profile}.yaml'] if profile else sorted(profiles.glob('*.yaml'))):
+        document = yaml.safe_load(path.read_text())
         del document["args"]["base_image"]
         for kit in document["kits"]:
+            relative = (profiles / kit['source']).resolve().relative_to(SOURCE)
+            if len(relative.parts) != 2 or relative.parts[0] not in ('workloads', 'mixins'):
+                raise ValueError(f'{path}: invalid local kit source {relative}')
+            kit['source'] = f'../{relative}'
+            if relative not in prepared:
+                prepare_kit(relative, destination, base_stage)
+                prepared.add(relative)
             arguments = kit.get("args", {})
             arguments.pop("base_image", None)
             if not arguments:
                 kit.pop("args", None)
-        write_yaml(profile, document)
+        output = destination / 'profiles' / path.name
+        check_skill_names(output, document['kits'])
+        write_yaml(output, document)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-parent", type=Path, default=SOURCE.parent / "_ignore")
-    output_root = parser.parse_args().output_parent
+    parser.add_argument('--profile', choices=sorted(p.stem for p in (SOURCE / 'profiles').glob('*.yaml')))
+    args = parser.parse_args()
+    output_root = args.output_parent
     output_root.mkdir(exist_ok=True)
     destination = Path(tempfile.mkdtemp(prefix="sbx-local-", dir=output_root))
-    prepare(destination)
+    try:
+        prepare(destination, args.profile)
+    except BaseException:
+        shutil.rmtree(destination)
+        raise
     print(destination)

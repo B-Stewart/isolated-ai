@@ -1,12 +1,7 @@
 #!/bin/sh
 set -eu
-agent=$1
+skills="$HOME/$1"
 shift
-case "$agent" in
-    codex) skills="$HOME/.agents/skills" ;;
-    claude) skills="$HOME/.claude/skills" ;;
-    *) exit 2 ;;
-esac
 mkdir -p "$skills"
 for file in /opt/isoai/mixins/skills-*/*/SKILL.md; do
     [ -f "$file" ] || continue
@@ -14,4 +9,4 @@ for file in /opt/isoai/mixins/skills-*/*/SKILL.md; do
     link="$skills/${src##*/}"
     [ "$(readlink "$link")" = "$src" ] || ln -sT "$src" "$link"
 done
-exec "$agent" "$@"
+exec "$@"

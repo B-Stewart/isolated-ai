@@ -4,6 +4,7 @@ import json
 import os
 import pty
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -34,8 +35,8 @@ if os.environ.get('FAIL') in sys.argv[1:3]: sys.exit(37)
 ''')
         sbx.chmod(0o700)
 
-    def launch(self, *args, fail="", status=0, answer=None):
-        env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}", HOME=str(self.home),
+    def launch(self, *args, fail="", status=0, answer=None, path=None):
+        env = dict(os.environ, PATH=path if path is not None else os.environ['PATH'], HOME=str(self.home),
                    LOG=str(self.log), FAIL=fail, BUILDX_BUILDER="wrong")
         stdin = subprocess.DEVNULL
         if answer is not None:
@@ -50,6 +51,33 @@ if os.environ.get('FAIL') in sys.argv[1:3]: sys.exit(37)
 
     def calls(self):
         return [json.loads(line) for line in self.log.read_text().splitlines()]
+
+    def test_launch_ignores_project_path(self):
+        self.launch('--profile', 'codex', path=str(self.workspace / '.venv/bin'))
+        self.assertEqual([call[2] for call in self.calls()], ['plan', 'create', 'run'])
+
+    def test_only_selected_profile_and_kits_must_be_valid_before_reservation(self):
+        source = self.home / 'trusted'
+        shutil.copytree(ROOT / 'sbx', source / 'sbx')
+        self.config.write_text(str(source))
+        (source / 'sbx/profiles/omo-pocock.yaml').write_text(': [broken')
+        profile_path = source / 'sbx/profiles/codex.yaml'
+        profile_path.unlink()
+        self.launch('--profile', 'codex', status=2)
+        state = self.home / '.local/state/isoai/sbx'
+        self.assertFalse(list(state.glob('*/*.json')))
+        shutil.copyfile(ROOT / 'sbx/profiles/codex.yaml', profile_path)
+        descriptor = source / 'sbx/workloads/codex/codex.yaml'
+        descriptor.unlink()
+        self.launch('--profile', 'codex', status=1)
+        self.assertFalse(list(state.glob('*/*.json')))
+        self.assertFalse(list(state.glob('*/sbx-local-*')))
+        self.assertEqual(self.calls(), [])
+        shutil.copyfile(ROOT / 'sbx/workloads/codex/codex.yaml', descriptor)
+        self.launch('--profile', 'codex')
+        profile = Path(self.calls()[-1][-1])
+        self.assertEqual(list(profile.parent.iterdir()), [profile])
+        self.assertFalse((profile.parents[1] / 'workloads/opencode').exists())
 
     def test_reinstall_preserves_trust_selection(self):
         env = dict(os.environ, HOME=str(self.home))
@@ -98,7 +126,7 @@ if os.environ.get('FAIL') in sys.argv[1:3]: sys.exit(37)
     def test_additional_profile_requires_confirmation_then_has_independent_lifecycle(self):
         self.launch('--profile', 'opencode')
         first = self.calls()[-1]
-        directory = next(self.home.glob('.local/state/isoai/sbx/*'))
+        directory = next(self.home.glob('.local/state/isoai/sbx/*/environment.json')).parent
         original_files = set(directory.iterdir())
         for answer in ('', 'no'):
             warning = self.launch('--profile', 'omo-pocock', answer=answer, status=1)
@@ -160,7 +188,10 @@ if os.environ.get('FAIL') in sys.argv[1:3]: sys.exit(37)
         self.launch("--profile", "opencode")
         child_run = self.calls()[-1]
         self.workspace = parent
-        self.launch("--profile", "omo-pocock")
+        self.assertIn(str(child), self.launch('--profile', 'omo-pocock', status=1))
+        self.launch('--profile', 'omo-pocock', answer='no', status=1)
+        self.assertEqual(len(self.calls()), 3)
+        self.launch("--profile", "omo-pocock", answer='yes')
         self.workspace = child
         self.launch()
         self.assertEqual(self.calls()[-1], child_run)

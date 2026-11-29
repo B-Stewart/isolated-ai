@@ -6,8 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const runtime = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const assembler = path.join(runtime, 'assemble-opencode.mjs');
+const assembler = fileURLToPath(new URL('../../sbx/workloads/opencode/files/assemble-opencode.mjs', import.meta.url));
 
 async function fixture(t, base, fragments = {}) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'isoai-opencode-'));

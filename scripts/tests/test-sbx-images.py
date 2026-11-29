@@ -7,6 +7,7 @@ This does not validate SBX's composition engine, mounts, or network policy.
 
 import json
 import os
+import shlex
 from pathlib import Path
 import subprocess
 import unittest
@@ -58,21 +59,20 @@ class SandboxImageTests(unittest.TestCase):
         return [(name, self.images[name]) for name in ("opencode", "omo-pocock", "opencode-pstack")]
 
     def test_codex_managed_daemon_starts(self):
-        self.guest(self.images['codex-pstack'], '''
-            /opt/isoai/runtime/launch-native-agent codex app-server daemon start
-            codex app-server daemon stop
-        ''')
+        self.guest(self.images['codex-pstack'], 'codex app-server daemon start && codex app-server daemon stop')
 
     def test_native_agent_entrypoints_and_skill_discovery_roots(self):
         common = {"agent-browser", "handoff", "diagnosing-bugs", "wait-what", "thermo-nuclear-code-quality-review"}
         for profile in ("codex", "codex-pstack", "claude"):
             with self.subTest(profile=profile):
-                agent = profile.split("-")[0]
-                root = ".claude" if agent == "claude" else ".agents"
+                root = ".claude" if profile == "claude" else ".agents"
+                entrypoint = json.loads(docker('image', 'inspect', '--format', '{{json .Config.Entrypoint}}', self.images[profile]))
                 script = f"""
                     test "$(id -u)" = 1000
-                    /opt/isoai/runtime/launch-native-agent {agent} --version >&2
-                    /opt/isoai/runtime/launch-native-agent {agent} --version >&2
+                    test ! -e /opt/isoai/runtime/assemble-opencode.mjs
+                    test ! -e /opt/isoai/opencode/base.json
+                    {shlex.join(entrypoint)} --version >&2
+                    {shlex.join(entrypoint)} --version >&2
                     cd "$HOME/{root}/skills"
                     for d in *; do test -s "$d/SKILL.md" && echo "$d"; done
                 """

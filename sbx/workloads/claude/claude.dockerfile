@@ -6,5 +6,5 @@ RUN bash /tmp/install-claude.sh && rm /tmp/install-claude.sh
 USER agent
 ENV DISABLE_AUTOUPDATER=1
 RUN mkdir -p "$HOME/.claude" && claude --version
-ENTRYPOINT ["/opt/isoai/runtime/launch-native-agent", "claude"]
+ENTRYPOINT ["/opt/isoai/bin/launch-with-skills", ".claude/skills", "/usr/local/bin/claude"]
 CMD []

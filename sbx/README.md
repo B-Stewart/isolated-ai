@@ -117,9 +117,9 @@ shared host skills installation. OpenCode's user-global configuration here is
 global only within that guest. Project configuration can still override agent
 behavior; review projects before sharing them.
 
-The base contains configuration-assembly helpers but no OpenCode executable or
-OMO plugin. Only the OpenCode workload uses those helpers; future workloads can
-supply their own launch/configuration logic. Browser provisioning and OMO
+The OpenCode workload owns its launcher, base configuration, and assembly helper.
+Codex and Claude select their own agent executable and guest skill directory.
+Browser provisioning and OMO
 compatibility are separate checks, not properties guaranteed by a valid YAML file.
 The [skill pack inventory](docs/skill-packs.md) describes the repo-owned starters,
 external lockfiles, profile selection, and how to update one pack.
@@ -131,8 +131,7 @@ additional explicitly approved destinations.
 ## Layout
 
 - `base/`: agent-neutral Dockerfile and build-only installation script.
-- `runtime/`: synchronous OpenCode configuration assembly and focused tests.
-- `workloads/opencode/`: v3 descriptor, companion Dockerfile, agent installation.
+- `workloads/opencode/`: v3 descriptor, Dockerfile, agent installation, and synchronous configuration assembly.
 - `mixins/`: independent v3 kits for MCPs, skills, browser tooling, and OMO.
 - `profiles/`: the environment files listed under [profile selection](#profile-selection).
 - `tools/`: host-side kit snapshot preparation.
@@ -174,8 +173,9 @@ sudo apt-get install -y python3-yaml
 local_kits="$(python3 sbx/tools/prepare-local.py)"
 ```
 
-The command prints a new directory under `_ignore/sbx-local-*`. It copies the
-selected kit sources and the authoritative `base/` and `runtime/` sources into
+The command prints a new directory under `_ignore/sbx-local-*`. By default it prepares
+all profiles; `isoai sbx` passes `--profile NAME` to prepare only the selected
+profile and its kits before recording the sandbox. It copies the kit and `base/` sources into
 self-contained contexts, and generates local profiles without `base_image`
 arguments. It neither installs tooling on the host nor builds or pushes images.
 The same major selectors and base Dockerfile build arguments are retained.
@@ -502,7 +502,7 @@ temporary environment, for example:
 
 ```bash
 uv run --no-project --with 'pyyaml>=6,<7' python scripts/tests/test-sbx-configs.py
-node --test sbx/runtime/tests/assemble-opencode.test.mjs
+node --test scripts/tests/assemble-opencode.test.mjs
 ```
 
 These check composition and guest-local config assembly, not Docker's v3 schema

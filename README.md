@@ -361,6 +361,9 @@ and [host subscription sign-in for your agent](sbx/README.md#profile-selection).
 Keep this checkout outside your writable projects. The installer records its
 absolute path in `~/.config/isoai/sbx-source` and refuses to replace a different
 trusted source. Existing sandbox snapshots remain usable after updating the launcher.
+The launcher uses `/usr/bin/python3` with the system PyYAML package. Install `sbx`
+in `~/.local/bin`, `/usr/local/bin`, or `/usr/bin`; project virtualenvs and PATH
+entries are not used to locate host tools.
 
 **From the root of your project clone:**
 
@@ -384,6 +387,8 @@ before creation. Sandboxes have separate guest state but share the same writable
 checkout (including Git state). Press Enter to cancel; use a separate clone when
 you want independent edits. With one sandbox, `--profile` is optional; with
 several, specify it when launching, running a guest command, or stopping.
+Creating a sandbox above an already remembered child workspace also prompts,
+because the parent mount includes the child's files.
 
 Keep `~/.local/state/isoai/sbx/` between runs. Each workspace's directory holds
 a record and kit snapshot per profile. If you launch from a subdirectory with no record of its
@@ -636,8 +641,8 @@ bash scripts/tests/test-isoai.sh
 python3 scripts/tests/test-isoai-ssh-agent.py
 ```
 
-For the SBX launcher, run `python3 scripts/tests/test-isoai-sbx.py` with PyYAML
-installed. It prepares real local snapshots and records calls to a fake SBX CLI;
+For the SBX launcher, run `/usr/bin/python3 scripts/tests/test-isoai-sbx.py` with
+`python3-yaml` installed for system Python. It prepares real local snapshots and records calls to a fake SBX CLI;
 it does not require a VM, login, or running Docker daemon.
 
 Rebuild affected images to validate real package installation; after changing the

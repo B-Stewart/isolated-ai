@@ -50,8 +50,6 @@ class SandboxConfigTests(unittest.TestCase):
                     self.assertIn("FROM isoai-local-base", dockerfile)
                     self.assertEqual((directory / "base/install-base.sh").read_bytes(),
                                      (SBX / "base/install-base.sh").read_bytes())
-                    self.assertEqual((directory / "runtime/launch-opencode").read_bytes(),
-                                     (SBX / "runtime/launch-opencode").read_bytes())
             # The checked-in profiles retain the published-base override.
             self.assertIn("base_image", load_yaml(PROFILES["opencode"])["args"])
 
@@ -200,8 +198,8 @@ class SandboxConfigTests(unittest.TestCase):
         node = shutil.which("node")
         if node is None:
             self.skipTest("node is unavailable; assembler integration needs a Node runtime")
-        assembler = SBX / "runtime" / "assemble-opencode.mjs"
-        base = SBX / "runtime" / "opencode-base.json"
+        assembler = WORKLOADS / "opencode/files/assemble-opencode.mjs"
+        base = WORKLOADS / "opencode/files/opencode-base.json"
         for variant, profile_path in PROFILES.items():
             if load_yaml(profile_path)["agent"] != "opencode":
                 continue
@@ -243,7 +241,7 @@ class SandboxConfigTests(unittest.TestCase):
             self.assertEqual(agent["model"], workload["model"])
 
     def test_experiment_shell_scripts_parse(self):
-        paths = [*SBX.rglob("*.sh"), SBX / "base/bash-env", SBX / "runtime/launch-opencode", SBX / "runtime/launch-native-agent"]
+        paths = [*SBX.rglob("*.sh"), SBX / "base/bash-env", WORKLOADS / "opencode/files/launch-opencode", SBX / "base/launch-with-skills"]
         for path in paths:
             with self.subTest(path=path):
                 subprocess.run(["bash", "-n", str(path)], check=True, capture_output=True, text=True)

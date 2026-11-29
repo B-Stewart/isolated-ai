@@ -54,7 +54,11 @@ class SandboxConfigTests(unittest.TestCase):
             self.assertIn("base_image", load_yaml(PROFILES["opencode"])["args"])
 
     def test_profiles_select_v3_scaffold_and_explicit_workspace(self):
-        self.assertEqual(set(PROFILES), {"opencode", "omo-pocock", "opencode-pstack", "claude", "codex", "codex-pstack"})
+        expected_profiles = {"opencode", "omo-pocock", "claude", "codex"}
+        expected_profiles.update(f"{agent}-{pack}" for agent in ("codex", "opencode")
+                                 for pack in ("pstack", "superpowers", "gstack"))
+        self.assertEqual(set(PROFILES), expected_profiles)
+        self.assertEqual(set(runpy.run_path(str(ROOT / 'scripts/isoai-sbx.py'))['PROFILES']), expected_profiles)
         for variant, path in PROFILES.items():
             with self.subTest(profile=path.name):
                 profile = load_yaml(path)
@@ -76,13 +80,13 @@ class SandboxConfigTests(unittest.TestCase):
                     Path(source).name for source in sources
                     if source.startswith("../mixins/")
                 }
-                expected = {"skills-common", "browser"}
+                expected = {"skills-common", "gstack" if variant.endswith("-gstack") else "browser"}
                 if agent == "opencode":
                     expected.update(["mcp-codegraph", "mcp-context7"])
                 if variant == "omo-pocock":
                     expected.update(["omo", "skills-pocock"])
-                if variant.endswith("-pstack"):
-                    expected.add("skills-pstack")
+                if variant.endswith(("-pstack", "-superpowers")):
+                    expected.add("skills-" + variant.split("-")[1])
                 self.assertEqual(selected_mixins, expected)
                 text = path.read_text()
                 self.assertNotRegex(text, FORBIDDEN)

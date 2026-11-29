@@ -14,7 +14,8 @@ import subprocess
 import sys
 
 
-PROFILES = ("opencode", "omo-pocock", "codex", "claude", "opencode-pstack", "codex-pstack")
+PROFILES = ("opencode", "omo-pocock", "codex", "claude", "opencode-pstack", "codex-pstack",
+            "opencode-superpowers", "codex-superpowers", "opencode-gstack", "codex-gstack")
 # Older saved snapshots retain their original filename and composition.
 SAVED_PROFILES = (*PROFILES, "opencode-omo")
 

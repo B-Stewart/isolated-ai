@@ -63,7 +63,7 @@ class SandboxImageTests(unittest.TestCase):
 
     def test_native_agent_entrypoints_and_skill_discovery_roots(self):
         common = {"agent-browser", "handoff", "diagnosing-bugs", "wait-what", "thermo-nuclear-code-quality-review"}
-        for profile in ("codex", "codex-pstack", "claude"):
+        for profile in ("codex", "codex-pstack", "codex-superpowers", "codex-gstack", "claude"):
             with self.subTest(profile=profile):
                 agent = "claude" if profile == "claude" else "codex"
                 root = ".claude" if agent == "claude" else ".agents"
@@ -80,8 +80,11 @@ class SandboxImageTests(unittest.TestCase):
                 """
                 found = set(self.guest(self.images[profile], script).splitlines())
                 expected = common.copy()
-                if profile == "codex-pstack":
-                    expected.update(json.loads((PROFILES.parent / "mixins/skills-pstack/skills-lock.json").read_text())["skills"])
+                if profile == "codex-gstack":
+                    expected.remove("agent-browser")
+                elif profile.startswith("codex-"):
+                    pack = profile.removeprefix("codex-")
+                    expected.update(json.loads((PROFILES.parent / f"mixins/skills-{pack}/skills-lock.json").read_text())["skills"])
                 self.assertEqual(found, expected)
 
     def test_tools_in_all_bash_modes(self):
@@ -99,7 +102,9 @@ class SandboxImageTests(unittest.TestCase):
                     """)
 
     def test_opencode_consumes_the_generated_configuration(self):
-        for variant, image in self.opencode_images():
+        for variant, image in self.images.items():
+            if not (variant.startswith('opencode') or variant == 'omo-pocock'):
+                continue
             with self.subTest(profile=variant):
                 result = json.loads(self.guest(image, """
                     opencode debug config > /tmp/parsed.json
@@ -122,13 +127,31 @@ class SandboxImageTests(unittest.TestCase):
                     "/opt/isoai/mixins/codegraph/codegraph", "serve", "--mcp",
                 ])
                 self.assertEqual(servers, result["generated"]["mcp"]["servers"])
-                packs = ["skills-common"]
-                if variant != "opencode":
+                packs = ["skills-common"] if variant == "opencode-gstack" else ["skills-browser", "skills-common"]
+                if variant not in ("opencode", "opencode-gstack"):
                     packs.append("skills-" + variant.split("-")[1])
                 self.assertEqual(document["skills"], [f"/opt/isoai/mixins/{pack}" for pack in packs])
                 self.assertEqual(bool(document["plugins"]), variant == "omo-pocock")
                 self.assertEqual(result["sidecar"], variant == "omo-pocock")
                 self.assertEqual(result["package"], variant == "omo-pocock")
+
+    def test_gstack_registers_the_selected_host_and_owns_browsing(self):
+        for agent, root in [('codex', '.codex'), ('opencode', '.config/opencode')]:
+            with self.subTest(agent=agent):
+                self.guest(self.images[f'{agent}-gstack'], f'''
+                    {agent} --version
+                    {agent} --version
+                    test -s "$HOME/{root}/skills/gstack-office-hours/SKILL.md"
+                    test -s "$HOME/{root}/skills/gstack-browse/SKILL.md"
+                    test -x "$HOME/{root}/skills/gstack/browse/dist/browse"
+                    test -x "$HOME/{root}/skills/gstack/bin/gstack-browser-ensure"
+                    if [ {agent} = opencode ]; then
+                        grep -F 'Load the `gstack-office-hours` skill' "$HOME/{root}/commands/gstack-office-hours.md"
+                    fi
+                    test ! -e /opt/isoai/mixins/skills-browser
+                    test ! -e /opt/isoai/mixins/browser
+                    ! command -v agent-browser
+                ''')
 
     def test_omo_registers_runtime_agents_only_in_omo_profile(self):
         expected_agents = {"orchestrator", "oracle", "explorer", "designer", "fixer"}

@@ -1,2 +1,4 @@
 #!/bin/sh
+set -eu
+if [ -x /opt/isoai/bin/register-gstack ]; then /opt/isoai/bin/register-gstack codex; fi
 exec /opt/isoai/bin/launch-with-skills .agents/skills /opt/isoai/codex/bin/codex "$@"

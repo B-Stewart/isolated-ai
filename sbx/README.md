@@ -36,11 +36,16 @@ shared image. A published kit set is optional, not required for this layout.
 | `opencode` | OpenCode | common |
 | `omo-pocock` | OpenCode + OMO | common, pocock |
 | `opencode-pstack` | OpenCode | common, pstack |
+| `opencode-superpowers` | OpenCode | common, Superpowers |
+| `opencode-gstack` | OpenCode | common, native gstack |
 | `codex` | Codex CLI | common |
 | `codex-pstack` | Codex CLI | common, pstack |
+| `codex-superpowers` | Codex CLI | common, Superpowers |
+| `codex-gstack` | Codex CLI | common, native gstack |
 | `claude` | Claude Code | common |
 
-All profiles include the browser CLI and disable the host shared skills store.
+The two gstack profiles use [gstack's browser and host setup](docs/skill-packs.md#gstack).
+All other profiles include the agent-browser CLI and its skill. All disable the host shared skills store.
 Only the OpenCode profiles configure the Context7 and CodeGraph MCPs. On the WSL
 host, bind the subscription for the selected agent before creating its sandbox:
 `sbx secret set openai --oauth` for OpenCode or Codex, or `sbx secret set anthropic --oauth`

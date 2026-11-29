@@ -374,8 +374,10 @@ isoai sbx --profile omo-pocock stop  # retain guest state
 isoai sbx --profile omo-pocock       # resume with the same snapshot
 ```
 
-Choose `opencode`, `omo-pocock`, `codex`, `claude`, `opencode-pstack`, or `codex-pstack`
-([profile comparison](sbx/README.md#profile-selection)). On first use without `--profile`, a terminal prompts
+Choose `opencode`, `omo-pocock`, `codex`, or `claude`, or select a workflow with
+`{codex,opencode}-{pstack,superpowers,gstack}` (for example, `isoai sbx --profile codex-gstack`).
+The gstack profiles use [gstack's own browser](sbx/docs/skill-packs.md#gstack); see the
+[profile comparison](sbx/README.md#profile-selection). On first use without `--profile`, a terminal prompts
 for the choice. SBX handles its own approvals. The launcher selects
 `BUILDX_BUILDER=sbx-local` for SBX without changing the globally selected builder.
 It uses local kit sources; no publication or project launcher config is required.

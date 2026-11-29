@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+if [ -x /opt/isoai/bin/register-gstack ]; then /opt/isoai/bin/register-gstack opencode; fi
 "/opt/isoai/bin/tooling-node" /opt/isoai/runtime/assemble-opencode.mjs
 omo_config=/opt/isoai/mixins/omo/oh-my-opencode-slim.json
 if [ -f "$omo_config" ]; then

@@ -136,13 +136,15 @@ if those features are not yet being adopted.
 
 ## Launcher integration
 
-**Pending before merge (post-promotion):** install the updated launcher with
+**Passed on WSL (operator-reported).** See the [field-test record](TESTING-LOG.md#post-promotion-launcher-field-test).
+
+To repeat the test, install the updated launcher with
 `./scripts/install-isoai` from the trusted checkout on WSL, then run the steps
 below in a fresh disposable clone. A pre-existing sandbox uses its saved kits
 and cannot validate the new source path, tool selectors, or skill locks. Record
 the resolved tool versions; check the selected packs in OpenCode and load one
 skill from each. Use `omo-pocock` to cover the Pocock pack and check
-Orchestrator is available. The earlier WSL pass is for the pre-move plain launcher.
+Orchestrator is available.
 
 On the SBX host, follow the [launcher setup](../../README.md#docker-sandboxes-sbx).
 Use a new disposable clone of a representative project, outside the trusted kit

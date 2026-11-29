@@ -56,7 +56,7 @@ of this document.
 | OMO parent kit-skill loading | PASS | Orchestrator loaded both starter skills from `/opt/isoai/mixins/skills/`. |
 | OMO Explorer skill access | ACCEPTED RESTRICTION | User accepts the current test coverage and default `skill/*: deny`; no Explorer skill grant added. Parent skill loading passed. |
 | Stop/restart persistence and removal | RESTART PASS; REMOVAL PENDING | Both profiles retained authentication and inference across restart. Workspace-preserving removal/recreation remains untested. |
-| `isoai sbx` launcher integration | OFFLINE PASS; WSL PASS (USER-REPORTED) | Installed-copy tests passed with a recording CLI. The WSL operator confirmed the [real-repo launcher test](TESTING.md#launcher-integration) with the plain profile. |
+| `isoai sbx` launcher integration | OFFLINE PASS; WSL PASS (USER-REPORTED) | Installed-copy tests passed with a recording CLI. The operator also confirmed the [post-promotion launcher field test](#post-promotion-launcher-field-test). |
 
 ## 2026-11-20 — Initial host readiness
 
@@ -983,3 +983,7 @@ that a freshly recreated `codex-pstack` sandbox opened normally without
 `--no-daemon` or the `ps` error. The operator confirmed that the Codex skill
 picker showed both `handoff` (common) and `poteto-help` (pstack). Subscription
 inference and stop/resume in this WSL sandbox remain pending.
+
+### Post-promotion launcher field test
+
+On 2026-11-29, the operator confirmed that the [WSL launcher field test](TESTING.md#launcher-integration) passed, closing the pre-merge launcher check. The profile and individual command outputs were not reported for this run.

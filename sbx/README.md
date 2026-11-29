@@ -52,9 +52,46 @@ Previously created `opencode-omo` snapshots still resume with bare `isoai sbx`.
 The research behind the custom-base decision is in
 [the image analysis](docs/opencode-image-analysis.md).
 
+### Adding a profile or mixin
+
+Start from the closest checked-in example under `sbx/`. Edit those sources;
+`prepare-local.py` generates disposable snapshots from them.
+
+- **Profile:** Copy a [profile for the same agent](profiles/). Keep the explicit
+  `workspace` argument, select one workload followed by its mixins, and forward
+  `base_image` to every kit. Keep `sandboxOptions.skills: "off"` so only the
+  selected guest skill packs are available through SBX. Inherit tool majors
+  from the kits. Register the profile name in `PROFILES` in the
+  [launcher](../scripts/isoai-sbx.py) and update the [profile table](#profile-selection)
+  and [launcher guide](../README.md#docker-sandboxes-sbx).
+- **Renaming a profile:** The name is stored in existing sandbox records and
+  identifies the YAML file in each snapshot. Keep the old name in `SAVED_PROFILES`
+  for resume and stop, but reject it for new sandboxes. Follow the `opencode-omo`
+  [launcher regression](../scripts/tests/test-isoai-sbx.py): an old record must
+  still open its original snapshot without rebuilding or renaming it.
+- **Mixin:** Follow [`mcp-context7`](mixins/mcp-context7/) for an MCP or
+  [`skills-common`](mixins/skills-common/) for a skill pack. In `mixins/<name>/`,
+  pair `<name>.yaml` (v3, `kind: mixin`, versioned `provides`) with
+  `<name>.dockerfile`. Build against `BASE_IMAGE` and copy only the mixin's
+  files into the final `FROM scratch` stage. If the agent needs configuration,
+  contribute a uniquely named fragment for the workload to assemble. Select
+  the mixin in the profiles that need it.
+- **Runtime network access:** Declare feature-specific destinations in the kit
+  that needs them. For example, [`mcp-context7.yaml`](mixins/mcp-context7/mcp-context7.yaml)
+  contributes `context7.com:443` only when selected. A download needed only to
+  build the kit does not itself justify a guest runtime allowlist entry.
+- **Verify the composition:** Update the [configuration checks](../scripts/tests/test-sbx-configs.py)
+  for the intended kit selection. Follow [Verification](#verification): build
+  changed kits through their YAML descriptors and check the feature in a fresh
+  sandbox. For an optional mixin, also check that it is absent when unselected.
+
 ### Installation policy
 
-Each kit owns the major of the tool it installs:
+**Use a supported major as the default selector for each tool a kit installs.**
+For example, use `package@4` rather than `package@latest` or `package@4.2.1`.
+The installing kit owns that selector; `base/versions.env` is for base tools
+only. External skill *content* stays pinned in its pack's `skills-lock.json`;
+the major-version rule applies to the CLI that restores it.
 
 | Tool | Where to change the selector |
 | --- | --- |
@@ -98,7 +135,11 @@ fragments live in `/opt/isoai/opencode/fragments.d/`. Before OpenCode starts,
 the workload launcher synchronously assembles those fragments with the base
 configuration into `$HOME/.config/opencode/opencode.json`. This generated file
 is scaffold-owned: change its source fragments, not the generated result.
-Conflicting definitions fail rather than silently replacing another kit's MCPs.
+The [assembler](workloads/opencode/files/assemble-opencode.mjs) reads fragments
+in filename order. Use names like `20-context7.json`; the full filename must be
+unique across kits. `plugins` and `skills` append distinct entries in that order,
+and `mcp.servers` merges by server name. A later filename cannot override a
+conflicting definition. To replace a setting, edit the fragment that owns it.
 When selected, OMO's kit-owned sidecar settings are copied into the guest home
 by the launcher, rather than overlaying root-owned files onto that home.
 

@@ -6,6 +6,8 @@ snapshots from this directory; see the [launcher guide](../README.md#docker-sand
 
 ## Architecture
 
+- When adding a profile or mixin, follow [the authoring checklist](README.md#adding-a-profile-or-mixin)
+  and [major-version policy](README.md#installation-policy).
 - Keep the shared image agent-neutral. Workloads select and launch one coding
   agent; mixins add optional tools, MCPs, skills, or agent-specific behavior.
 - Keep OpenCode usable without OMO-slim. Profiles select the desired workload

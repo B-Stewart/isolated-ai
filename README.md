@@ -533,6 +533,15 @@ needed, and update the tool/version summaries below. Change the Dockerfile only
 when its orchestration or build-argument interface changes. Keep bounded version
 selectors, download checksums, and explicit build-argument overrides intact.
 
+For a new npm CLI in `agentic-base`, give the package its own `npm install -g`
+command in `install-npm-tools.sh`. The runtime stage copies the builder's
+`node_modules`, but not its executable links. In
+[`link-agent-tools.sh`](scripts/image/base/link-agent-tools.sh), link the package's
+actual entry point into `/usr/local/bin`, link that command from
+`/home/agent/.local/bin`, and include the agent-local link in `chown -h 1000:1000`.
+Check the command as `agent` in the finished image; a successful builder install
+alone can leave a missing or dangling command.
+
 ### Build the images
 
 #### Image tool version policy (reviewed 2026-10-20)

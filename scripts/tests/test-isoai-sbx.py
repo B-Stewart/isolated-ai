@@ -88,6 +88,32 @@ if os.environ.get('FAIL') in sys.argv[1:3]: sys.exit(37)
         self.assertEqual([c[2] for c in calls], ["plan", "plan", "create", "plan", "create", "run"])
         self.assertTrue(all(c[3:] == calls[0][3:] for c in calls))
 
+    def test_new_subdirectory_points_to_remembered_workspace(self):
+        parent = self.workspace
+        self.launch("--profile", "opencode")
+        before = self.calls()
+        state = self.home / ".local/state/isoai/sbx"
+        directories = set(state.iterdir())
+        self.workspace = parent / "src/package"
+        self.workspace.mkdir(parents=True)
+        for args in [(), ("--profile", "opencode-omo"), ("--", "git", "status"), ("stop",)]:
+            self.assertIn(f"cd '{parent}'", self.launch(*args, status=1))
+        self.assertEqual(self.calls(), before)
+        self.assertEqual(set(state.iterdir()), directories)
+
+    def test_remembered_child_still_resumes_if_parent_has_a_sandbox(self):
+        parent = self.workspace
+        child = parent / "child"
+        child.mkdir()
+        self.workspace = child
+        self.launch("--profile", "opencode")
+        child_run = self.calls()[-1]
+        self.workspace = parent
+        self.launch("--profile", "opencode-omo")
+        self.workspace = child
+        self.launch()
+        self.assertEqual(self.calls()[-1], child_run)
+
     def test_rejected_invocations_do_not_provision(self):
         self.launch("stop", status=1)
         self.launch(status=1)  # No implicit profile in a noninteractive shell.

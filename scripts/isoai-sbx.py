@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -40,6 +41,10 @@ def separate(workspace, path):
 
 def sandbox_name(key, bundle):
     return f"isoai-{key}-{bundle.removeprefix('sbx-local-').replace('_', '-')}"
+
+
+def workspace_key(path):
+    return hashlib.sha256(os.fsencode(path)).hexdigest()[:16]
 
 
 def prepare(directory, workspace, profile, source, config):
@@ -86,11 +91,16 @@ def launch():
         if not source.is_absolute():
             raise ValueError(f"expected an absolute checkout path in {config}")
         separate(workspace, source)
-    key = hashlib.sha256(os.fsencode(workspace)).hexdigest()[:16]
+    key = workspace_key(workspace)
     directory = root / key
     path = directory / "environment.json"
-    if args.action == "stop" and not path.is_file():
-        raise ValueError("this workspace has no remembered sandbox")
+    if not path.is_file():
+        for parent in workspace.parents:
+            if (root / workspace_key(parent) / "environment.json").is_file():
+                raise ValueError(f"parent workspace {parent} has a remembered sandbox; "
+                                 f"cd {shlex.quote(str(parent))} and rerun from there")
+        if args.action == "stop":
+            raise ValueError("this workspace has no remembered sandbox")
     os.umask(0o077)
     directory.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, BUILDX_BUILDER="sbx-local")

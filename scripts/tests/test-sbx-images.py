@@ -7,12 +7,16 @@ This does not validate SBX's composition engine, mounts, or network policy.
 
 import json
 import os
+from pathlib import Path
 import subprocess
 import unittest
 import uuid
 
+import yaml
+
 
 IMAGE_PREFIX = os.environ.get("SBX_TEST_IMAGE_PREFIX", "local/isoai-sbx-")
+PROFILES = Path(__file__).resolve().parents[2] / "sbx/profiles"
 
 
 def docker(*args, **kwargs):
@@ -29,16 +33,16 @@ class SandboxImageTests(unittest.TestCase):
         suffix = uuid.uuid4().hex[:12]
         cls.images = {name: f"local/isoai-sbx-smoke:{suffix}-{name}" for name in ("plain", "omo")}
         cls.addClassCleanup(cls.remove_images)
-        common = ("mcp-context7", "mcp-codegraph", "skills", "skills-engineering", "skills-browser", "browser")
-        for kit in ("opencode", *common, "skills-planning", "omo"):
-            docker("image", "inspect", f"{IMAGE_PREFIX}{kit}:scaffold")
-        recipe = f"FROM {IMAGE_PREFIX}opencode:scaffold\n"
-        for kit in common:
-            recipe += f"COPY --from={IMAGE_PREFIX}{kit}:scaffold / /\n"
-        docker("build", "--network", "none", "-t", cls.images["plain"], "-", input=recipe)
-        docker("build", "--network", "none", "-t", cls.images["omo"], "-", input=(
-            f"FROM {cls.images['plain']}\nCOPY --from={IMAGE_PREFIX}skills-planning:scaffold / /\n"
-            f"COPY --from={IMAGE_PREFIX}omo:scaffold / /\n"))
+        for variant, profile in (("plain", "opencode.yaml"), ("omo", "opencode-omo.yaml")):
+            kits = yaml.safe_load((PROFILES / profile).read_text())["kits"]
+            sources = [Path(kit["source"]) for kit in kits]
+            if sources[0].parent.name != "workloads" or any(s.parent.name != "mixins" for s in sources[1:]):
+                raise ValueError(f"{profile}: expected one workload followed by mixins")
+            workload, *mixins = [f"{IMAGE_PREFIX}{s.name}:scaffold" for s in sources]
+            for image in (workload, *mixins):
+                docker("image", "inspect", image)
+            recipe = f"FROM {workload}\n" + "".join(f"COPY --from={image} / /\n" for image in mixins)
+            docker("build", "--network", "none", "-t", cls.images[variant], "-", input=recipe)
 
     @classmethod
     def remove_images(cls):

@@ -380,6 +380,9 @@ The SBX guest gets the workspace, not the Docker launcher's host agent-state,
 SSH relay, or Docker socket mounts.
 
 Keep `~/.local/state/isoai/sbx/` between runs. Each workspace's directory holds
+its own sandbox record. If you launch from a subdirectory with no record of its
+own, the launcher points you back to the nearest remembered parent workspace.
+The record consists of
 `environment.json` (workspace, sandbox name, profile, bundle, creation phase)
 and its kit snapshot. A failed plan/create leaves the record pending; rerunning
 uses the same snapshot and name. Inspect any SBX error before retrying a partial

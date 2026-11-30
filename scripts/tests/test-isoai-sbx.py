@@ -40,6 +40,35 @@ if os.environ.get('PAUSE_CREATE') and sys.argv[1:3] == ['env', 'create']:
     sys.stdin.readline()
 ''')
         sbx.chmod(0o700)
+        self.builder = self.home / 'builder-state'
+        self.builder.write_text('running')
+        docker = self.bin / 'docker'
+        docker.write_text('''#!/usr/bin/env python3
+from pathlib import Path
+import sys
+state = Path.home() / 'builder-state'
+value = state.read_text()
+args = sys.argv[1:]
+if args == ['buildx', 'create', '--driver', 'docker-container', '--name', 'sbx-local'] and value == 'missing':
+    state.write_text('stopped')
+elif args == ['--context', 'desktop-linux', 'container', 'rm', 'buildx_buildkit_sbx-local0'] and value == 'stale':
+    state.write_text('stopped')
+elif args in (['buildx', 'inspect', 'sbx-local'], ['buildx', 'inspect', '--bootstrap', 'sbx-local']):
+    if value == 'missing':
+        sys.exit('ERROR: no builder "sbx-local" found')
+    if value == 'offline':
+        print('Error: Cannot connect to the Docker daemon')
+        sys.exit(0)
+    if '--bootstrap' in args:
+        if value == 'stale':
+            sys.exit('ERROR: bind source path does not exist: /run/desktop/mnt/host/wsl/docker-desktop-bind-mounts/Ubuntu/abc')
+        state.write_text('running')
+    print('Name: sbx-local', 'Driver: docker-container', 'Nodes:', 'Name: sbx-local0',
+          'Endpoint: desktop-linux', 'Status: ' + ('running' if state.read_text() == 'running' else 'stopped'), sep='\\n')
+else:
+    sys.exit('unexpected docker invocation: ' + repr(args))
+''')
+        docker.chmod(0o700)
 
     def launch(self, *args, fail="", status=0, answer=None, path=None):
         env = dict(os.environ, PATH=path if path is not None else os.environ['PATH'], HOME=str(self.home),
@@ -58,6 +87,28 @@ if os.environ.get('PAUSE_CREATE') and sys.argv[1:3] == ['env', 'create']:
 
     def calls(self):
         return [json.loads(line) for line in self.log.read_text().splitlines()]
+
+    def test_missing_builder_created_before_first_build_only(self):
+        self.builder.write_text('missing')
+        self.launch('--profile', 'codex')
+        self.assertEqual(self.builder.read_text(), 'running')
+        self.builder.write_text('offline')
+        for args in [(), ('--', 'pwd'), ('stop',), ('refresh',), ('list',), ('rm',)]:
+            self.launch(*args)
+
+    def test_builder_errors_leave_pending_snapshot_retryable(self):
+        self.builder.write_text('offline')
+        self.assertIn('Cannot connect', self.launch('--profile', 'codex', status=1))
+        self.builder.write_text('stale')
+        self.assertIn('rerun in a terminal', self.launch(status=1))
+        self.assertIn('repair cancelled', self.launch(answer='', status=1))
+        self.assertEqual(self.builder.read_text(), 'stale')
+        self.assertEqual(self.calls(), [])
+        self.launch('list')
+        name = self.output.splitlines()[1].split('\t')[-1]
+        self.launch(answer='y')
+        self.assertEqual(self.builder.read_text(), 'running')
+        self.assertEqual(self.calls()[-1][-2], name)
 
     def test_refresh_applies_to_future_snapshots_across_workspaces(self):
         self.launch('--profile', 'codex', fail='plan', status=37)
@@ -110,6 +161,32 @@ if os.environ.get('PAUSE_CREATE') and sys.argv[1:3] == ['env', 'create']:
         self.assertEqual(self.calls()[-1], sibling)
         self.launch('--profile', 'codex', answer='yes')
         self.assertNotEqual(self.calls()[-1][-2], options[-2])
+
+    def test_rm_pending_without_guest(self):
+        for by_name in (True, False):
+            with self.subTest(by_name=by_name):
+                self.launch('--profile', 'codex', fail='plan', status=37)
+                name, profile = self.calls()[-1][-2:]
+                self.launch('list')
+                self.assertIn(f'\tpending\t{name}', self.output)
+                args = ('rm', name) if by_name else ('--profile', 'codex', 'rm')
+                self.launch(*args, fail='rm')  # No guest for SBX to remove.
+                self.launch('list')
+                self.assertNotIn(name, self.output)
+                self.assertFalse(Path(profile).parents[1].exists())
+
+    def test_rm_pending_requires_reliable_inventory(self):
+        self.launch('--profile', 'codex', fail='create', status=37)
+        name, profile = self.calls()[-1][-2:]
+        self.launch('rm', name, fail='ls', status=37)
+        with patch.dict(os.environ, INVENTORY='{}'):
+            self.launch('rm', name, status=1)
+        with patch.dict(os.environ, INVENTORY=json.dumps([{'name': name}])):
+            self.launch('rm', name, fail='rm', status=37)
+            self.launch('rm', name, status=1)  # Still present after removal.
+        self.launch('list')
+        self.assertIn(name, self.output)
+        self.assertTrue(Path(profile).is_file())
 
     def test_rm_by_exact_name_after_workspace_deleted(self):
         original = self.workspace

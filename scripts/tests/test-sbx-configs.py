@@ -81,8 +81,7 @@ class SandboxConfigTests(unittest.TestCase):
                     if source.startswith("../mixins/")
                 }
                 expected = {"skills-common", "gstack" if variant.endswith("-gstack") else "browser"}
-                if agent == "opencode":
-                    expected.update(["mcp-codegraph", "mcp-context7"])
+                expected.update(["mcp-codegraph", "mcp-context7"])
                 if variant == "omo-pocock":
                     expected.update(["omo", "skills-pocock"])
                 if variant.endswith(("-pstack", "-superpowers")):

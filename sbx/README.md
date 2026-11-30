@@ -46,7 +46,9 @@ shared image. A published kit set is optional, not required for this layout.
 
 The two gstack profiles use [gstack's browser and host setup](docs/skill-packs.md#gstack).
 All other profiles include the agent-browser CLI and its skill. All disable the host shared skills store.
-Only the OpenCode profiles configure the Context7 and CodeGraph MCPs. On the WSL
+Every profile includes the guest-local Context7 and CodeGraph MCP servers. Check
+them with `codex mcp list`, `claude mcp list`, or `opencode mcp list` inside the
+corresponding sandbox. Existing snapshots keep their original selection. On the WSL
 host, bind the subscription for the selected agent before creating its sandbox:
 `sbx secret set openai --oauth` for OpenCode or Codex, or `sbx secret set anthropic --oauth`
 for Claude Code. Approve the binding during creation. Codex uses the ChatGPT endpoint;
@@ -196,7 +198,8 @@ Installers execute inside image builds, never as host bootstrap scripts.
 
 SBX exports locally built kits as OCI archives. The classic Docker `docker`
 driver cannot do this; the earlier `--load` smoke builds do not test that export
-path. On the host, create a dedicated builder once (reuse it on later runs):
+path. `isoai sbx` sets up the dedicated builder automatically. If invoking `sbx`
+directly, create the builder once on the host and reuse it on later runs:
 
 ```bash
 docker buildx create --name sbx-local --driver docker-container

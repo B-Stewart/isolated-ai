@@ -1,4 +1,11 @@
 #!/bin/sh
 set -eu
 if [ -x /opt/isoai/bin/register-gstack ]; then /opt/isoai/bin/register-gstack codex; fi
+if [ -x /opt/isoai/mixins/context7/context7 ]; then
+    set -- -c 'mcp_servers.context7.command="/opt/isoai/mixins/context7/context7"' "$@"
+fi
+if [ -x /opt/isoai/mixins/codegraph/codegraph ]; then
+    set -- -c 'mcp_servers.codegraph.command="/opt/isoai/mixins/codegraph/codegraph"' \
+           -c 'mcp_servers.codegraph.args=["serve","--mcp"]' "$@"
+fi
 exec /opt/isoai/bin/launch-with-skills .agents/skills /opt/isoai/codex/bin/codex "$@"

@@ -1,2 +1,16 @@
 #!/bin/sh
+set -eu
+register_mcp() {
+    name=$1
+    shift
+    command=/opt/isoai/mixins/$name/$name
+    [ -x "$command" ] || return 0
+    config=${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json
+    if [ -f "$config" ] && jq -e --arg name "$name" '.mcpServers[$name] != null' "$config" >/dev/null; then
+        return 0
+    fi
+    /opt/isoai/claude/bin/claude mcp add --scope user "$name" -- "$command" "$@" >&2
+}
+register_mcp context7
+register_mcp codegraph serve --mcp
 exec /opt/isoai/bin/launch-with-skills .claude/skills /opt/isoai/claude/bin/claude "$@"

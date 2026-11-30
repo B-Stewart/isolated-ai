@@ -201,23 +201,87 @@ def environment_options(path, record):
     return ['--env-arg', f"workspace={record['workspace']}", '--name', record['name'], str(profile)]
 
 
-def remove_environment(sbx, env, path, record, by_name):
-    directory = path.parent
-    name = record['name']
-    print(f'Removing {name}: guest-only state will be lost; host workspace files are not removed.', file=sys.stderr)
-    removal = [sbx, 'rm', name] if by_name else [sbx, 'env', 'rm', *environment_options(path, record)]
-    subprocess.run(removal, cwd=directory, env=env, check=True)
+def sandbox_exists(sbx, env, directory, name):
     inventory = subprocess.check_output([sbx, 'ls', '--json'], cwd=directory, env=env, text=True)
     rows = json.loads(inventory)
     if not isinstance(rows, list) or not all(isinstance(row, dict) and isinstance(row.get('name'), str) for row in rows):
         raise ValueError('unexpected sbx ls output; keeping launcher record')
-    if any(row['name'] == name for row in rows):
-        raise ValueError(f'{name} still exists; keeping launcher record')
+    return any(row['name'] == name for row in rows)
+
+
+def remove_environment(sbx, env, path, record, by_name):
+    directory = path.parent
+    name = record['name']
+    if record['phase'] == 'pending' and not sandbox_exists(sbx, env, directory, name):
+        print(f'No sandbox named {name} in SBX; removing its pending record and snapshot.', file=sys.stderr)
+    else:
+        print(f'Removing {name}: guest-only state will be lost; host workspace files are not removed.', file=sys.stderr)
+        removal = [sbx, 'rm', name] if by_name else [sbx, 'env', 'rm', *environment_options(path, record)]
+        subprocess.run(removal, cwd=directory, env=env, check=True)
+        if sandbox_exists(sbx, env, directory, name):
+            raise ValueError(f'{name} still exists; keeping launcher record')
     with locked(directory.parent / 'registry.lock'):
         bundle = directory / record['bundle']
         if bundle.exists():
             shutil.rmtree(bundle)
         path.unlink()
+
+
+def ensure_builder(root, workspace, env):
+    name = env['BUILDX_BUILDER']
+    docker = shutil.which('docker', path=f"{Path.home() / '.local/bin'}:{env['PATH']}")
+    if not docker:
+        raise ValueError('install Docker with the Buildx plugin on the SBX host, then retry')
+    separate(workspace, Path(docker))
+
+    def run(*args, check=True):
+        return subprocess.run([docker, *args], cwd=root, env=env, check=check,
+                              capture_output=not check, text=True)
+
+    def inspect(*flags):
+        result = run('buildx', 'inspect', *flags, name, check=False)
+        # Buildx can exit zero while reporting a node/daemon error on stdout.
+        errors = re.findall(r'^Error:\s*(.+)$', result.stdout, re.MULTILINE)
+        error = ''
+        if result.returncode or errors:
+            error = '\n'.join([*errors, result.stderr.strip()]).strip() or f'buildx inspect exited {result.returncode}'
+        return result.stdout, error
+
+    with locked(root / 'builder.lock'):
+        info, error = inspect()
+        if error == f'ERROR: no builder "{name}" found':
+            print(f'Creating Buildx builder {name} for SBX kit builds.', file=sys.stderr)
+            run('buildx', 'create', '--driver', 'docker-container', '--name', name)
+        elif error:
+            raise ValueError(f'cannot inspect {name}; check docker buildx inspect {name}:\n{error}')
+        elif not re.search(r'^Driver:\s+docker-container$', info, re.MULTILINE):
+            raise ValueError(f'{name} must use the docker-container driver; check docker buildx inspect {name}')
+        elif re.findall(r'^Status:\s+(\S+)', info, re.MULTILINE) == ['running']:
+            return
+
+        _, error = inspect('--bootstrap')
+        if not error:
+            return
+        endpoints = re.findall(r'^Endpoint:\s+(\S+)', info, re.MULTILINE)
+        stale_mount = 'bind source path does not exist: /run/desktop/mnt/host/wsl/docker-desktop-bind-mounts/'
+        if (stale_mount not in error or len(endpoints) != 1
+                or re.findall(r'^Name:\s+(\S+)', info, re.MULTILINE) != [name, name + '0']):
+            raise ValueError(f'cannot start {name}; check docker buildx inspect --bootstrap {name}:\n{error}')
+
+        # Target the builder's recorded endpoint, which need not be the current context.
+        endpoint, = endpoints
+        container = f'buildx_buildkit_{name}0'
+        print(f'{error}\nDocker Desktop lost a WSL mount. Repair will recreate the stopped {container} '
+              f'container on {endpoint}, keeping its builder configuration and cache volume.', file=sys.stderr)
+        if not sys.stdin.isatty():
+            raise ValueError('rerun in a terminal to confirm builder repair')
+        print('Repair the shared builder and retry? [y/N] ', end='', file=sys.stderr, flush=True)
+        if sys.stdin.readline().strip().lower() not in ('y', 'yes'):
+            raise ValueError('builder repair cancelled')
+        run('--host' if '://' in endpoint else '--context', endpoint, 'container', 'rm', container)
+        _, error = inspect('--bootstrap')
+        if error:
+            raise ValueError(f'builder repair did not restore {name}; check Docker Desktop WSL integration:\n{error}')
 
 
 def launch():
@@ -282,6 +346,7 @@ def launch():
             options = environment_options(path, record)
             if record["phase"] == "pending":
                 print(f"Preparing {name} ({record['profile']}); saved environment: {path}", file=sys.stderr)
+                ensure_builder(root, workspace, env)
                 for action in ("plan", "create"):
                     subprocess.run([sbx, "env", action, *options], env=env, check=True)
                 record["phase"] = "ready"

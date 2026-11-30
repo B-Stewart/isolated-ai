@@ -356,7 +356,7 @@ physical working directory. Bare `isoai` still starts the Docker container;
 
 **Once per host:** run `./scripts/install-isoai` from the trusted checkout as above.
 Complete [SBX host setup](sbx/README.md#wsl2-host-setup), including
-network policy, [the `sbx-local` Buildx builder and Python 3/PyYAML](sbx/README.md#local-source-testing-no-publishing),
+network policy, [Docker Buildx and Python 3/PyYAML](sbx/README.md#local-source-testing-no-publishing),
 and [host subscription sign-in for your agent](sbx/README.md#profile-selection).
 Keep this checkout outside your writable projects. The installer records its
 absolute path in `~/.config/isoai/sbx-source` and refuses to replace a different
@@ -378,8 +378,11 @@ Choose `opencode`, `omo-pocock`, `codex`, or `claude`, or select a workflow with
 `{codex,opencode}-{pstack,superpowers,gstack}` (for example, `isoai sbx --profile codex-gstack`).
 The gstack profiles use [gstack's own browser](sbx/docs/skill-packs.md#gstack); see the
 [profile comparison](sbx/README.md#profile-selection). On first use without `--profile`, a terminal prompts
-for the choice. SBX handles its own approvals. The launcher selects
-`BUILDX_BUILDER=sbx-local` for SBX without changing the globally selected builder.
+for the choice. SBX handles its own approvals. Before provisioning, the launcher
+creates or starts the shared `sbx-local` Buildx builder as needed, without changing
+the globally selected builder. If Docker Desktop reports a stale WSL bind mount on
+that builder, the launcher asks before recreating its stopped BuildKit container.
+Without a terminal it leaves the sandbox pending; rerun the same launch in a terminal.
 It uses local kit sources; no publication or project launcher config is required.
 The SBX guest gets the workspace, not the Docker launcher's host agent-state,
 SSH relay, or Docker socket mounts.
@@ -431,7 +434,9 @@ without needing the workspace or recreating it.
 Removal destroys guest-local files and agent state but preserves the mounted
 workspace and sibling profiles. The launcher cleans up the selected record
 and snapshot after SBX removal succeeds and the sandbox is absent from its
-inventory. If removal fails, the record is retained. Use `stop` instead to
+inventory. If the record is `pending` and SBX confirms the sandbox is already
+absent, `rm` removes just the record and snapshot. If removal or the inventory
+check fails, the record is retained. Use `stop` instead to
 keep guest state. For standalone image builds, see the [SBX build guide](sbx/README.md#separate-image-builds-and-optional-publishing).
 
 For browser provisioning and diagnostics, see the [SBX guide](sbx/README.md).

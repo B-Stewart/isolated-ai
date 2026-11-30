@@ -12,6 +12,12 @@ kits:
   - source: ../workloads/codex
     args:
       base_image: ${{ env.args.base_image }}
+  - source: ../mixins/mcp-context7
+    args:
+      base_image: ${{ env.args.base_image }}
+  - source: ../mixins/mcp-codegraph
+    args:
+      base_image: ${{ env.args.base_image }}
   - source: ../mixins/skills-common
     args:
       base_image: ${{ env.args.base_image }}

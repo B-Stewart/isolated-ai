@@ -400,7 +400,39 @@ The first record stays in `environment.json`; additional records use
 uses the same snapshot and name. Inspect any SBX error before retrying a partial
 creation. Once created, resumes need the installed launcher and snapshot, not
 the source checkout. Updating the trusted checkout affects new preparations only.
-The launcher does not remove sandboxes or adopt previously created field tests.
+The launcher manages only its own remembered sandboxes.
+
+**Refresh tools across all profiles.** Run `isoai sbx refresh` once on the host.
+There is one source `sbx/base/versions.env`; you do not edit it or its generated
+copies for a minor/patch refresh. The next **new** sandbox preparation uses a
+new build generation for every selected kit. Installers resolve the configured
+majors again; locked skill content stays pinned. Kits build on demand and can
+share cache within that generation. Existing guests and pending snapshots keep
+their original inputs. To try the refresh alongside an existing guest, launch
+the same profile in a separate clone.
+
+**Replace a remembered sandbox.** `list` shows launcher records across workspaces
+(`ready`/`pending` are provisioning phases, not VM power states). From the exact
+workspace shown, remove the selected profile and launch it again:
+
+```bash
+isoai sbx list
+isoai sbx refresh                      # once per desired tool refresh
+# cd to the workspace shown by list; save any guest-only work first
+isoai sbx --profile codex rm           # review SBX's destroy plan
+isoai sbx --profile codex -- codex --version
+```
+
+If the original workspace has moved or been deleted, use `isoai sbx rm NAME`
+from any directory. Copy the exact `SANDBOX` value from `isoai sbx list`.
+This asks SBX to remove that sandbox by name and cleans up its launcher state
+without needing the workspace or recreating it.
+
+Removal destroys guest-local files and agent state but preserves the mounted
+workspace and sibling profiles. The launcher cleans up the selected record
+and snapshot after SBX removal succeeds and the sandbox is absent from its
+inventory. If removal fails, the record is retained. Use `stop` instead to
+keep guest state. For standalone image builds, see the [SBX build guide](sbx/README.md#separate-image-builds-and-optional-publishing).
 
 For browser provisioning and diagnostics, see the [SBX guide](sbx/README.md).
 The [launcher field test](sbx/docs/TESTING.md#launcher-integration) covers

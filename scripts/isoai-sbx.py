@@ -12,6 +12,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import uuid
 
 
 PROFILES = ("opencode", "omo-pocock", "codex", "claude", "opencode-pstack", "codex-pstack",
@@ -22,9 +23,11 @@ SAVED_PROFILES = (*PROFILES, "opencode-omo")
 
 def arguments(argv):
     parser = argparse.ArgumentParser(prog="isoai sbx", allow_abbrev=False,
-                                     usage="%(prog)s [--profile PROFILE] [stop | -- COMMAND ...]")
+                                     usage="%(prog)s {list,refresh} | rm NAME | [--profile PROFILE] [stop | rm | -- COMMAND ...]")
     parser.add_argument("--profile", choices=SAVED_PROFILES, help="profile for this workspace (opencode-omo: saved sandboxes only)")
-    parser.add_argument("action", nargs="?", choices=["stop"])
+    parser.add_argument("action", nargs="?", choices=["list", "refresh", "stop", "rm"],
+                        help="list remembered sandboxes, refresh future kit builds, stop or remove a workspace sandbox")
+    parser.add_argument('name', nargs='?', help='exact remembered sandbox name from isoai sbx list (rm only)')
     command = []
     if "--" in argv:
         i = argv.index("--")
@@ -32,8 +35,12 @@ def arguments(argv):
         if not command:
             parser.error("-- requires a guest command")
     args = parser.parse_args(argv)
+    if args.name is not None and (args.action != 'rm' or args.profile is not None):
+        parser.error('a sandbox name is only accepted by rm without --profile')
     if args.action and command:
-        parser.error("stop takes no guest command")
+        parser.error(f"{args.action} takes no guest command")
+    if args.profile and args.action in ('list', 'refresh'):
+        parser.error(f"{args.action} applies across profiles; omit --profile")
     return args, command
 
 
@@ -57,7 +64,9 @@ def prepare(directory, workspace, profile, source, config):
     script = source / "sbx/tools/prepare-local.py"
     if not script.is_file():
         raise ValueError(f"no preparation script at {script}; check {config}")
-    result = subprocess.run([sys.executable, "-I", script, "--profile", profile, "--output-parent", directory],
+    generation = directory.parent / 'build-generation'
+    extra = ['--build-generation', generation.read_text().strip()] if generation.exists() else []
+    result = subprocess.run([sys.executable, "-I", script, "--profile", profile, "--output-parent", directory, *extra],
                             stdout=subprocess.PIPE, text=True, check=True)
     bundle = Path(result.stdout.rstrip("\n"))
     if bundle.parent != directory:
@@ -86,33 +95,56 @@ def record_paths(directory):
     yield from sorted(directory.glob('environment-*.json'))
 
 
-def saved_profiles(directory, workspace):
-    saved = {}
-    for path in record_paths(directory):
+def read_record(path):
+    error = f'invalid saved environment in {path}; inspect it before retrying'
+    try:
         record = json.loads(path.read_text())
-        if (not isinstance(record, dict) or record.get("workspace") != str(workspace)
-                or record.get("phase") not in ("ready", "pending") or record.get("profile") not in SAVED_PROFILES
-                or not re.fullmatch(r"sbx-local-[a-z0-9_]+", str(record.get("bundle")))
-                or record.get("name") != sandbox_name(directory.name, record['bundle'])
-                or record['profile'] in saved):
-            raise ValueError(f"invalid saved environment in {path}; inspect it before retrying")
-        saved[record['profile']] = path
+    except (ValueError, RecursionError) as exc:
+        raise ValueError(error) from exc
+    if not isinstance(record, dict) or not all(isinstance(record.get(key), str)
+            for key in ('workspace', 'bundle', 'profile', 'phase', 'name')):
+        raise ValueError(error)
+    workspace = Path(record['workspace'])
+    if (not workspace.is_absolute() or workspace_key(workspace) != path.parent.name
+            or record['phase'] not in ('pending', 'ready') or record['profile'] not in SAVED_PROFILES
+            or not re.fullmatch(r'sbx-local-[a-z0-9_]+', record['bundle'])
+            or record['name'] != sandbox_name(path.parent.name, record['bundle'])):
+        raise ValueError(error)
+    return record
+
+
+def saved_profiles(directory):
+    saved = {}
+    bundles = set()
+    for path in record_paths(directory):
+        record = read_record(path)
+        if record['profile'] in saved or record['bundle'] in bundles:
+            raise ValueError(f'duplicate saved environment in {path}; inspect it before retrying')
+        saved[record['profile']] = path, record
+        bundles.add(record['bundle'])
     return saved
 
 
-def remembered_workspaces(root):
-    for directory in root.iterdir():
+def remembered_environments(root):
+    for directory in sorted(root.iterdir()):
         if directory.is_dir():
-            for path in record_paths(directory):
-                record = json.loads(path.read_text())
-                other = record.get('workspace') if isinstance(record, dict) else None
-                if not isinstance(other, str) or not Path(other).is_absolute():
-                    raise ValueError(f'invalid saved workspace in {path}; inspect it before retrying')
-                yield Path(other)
+            yield from saved_profiles(directory).values()
+
+
+def named_environment(root, name):
+    match = re.fullmatch(r'isoai-([0-9a-f]{16})-[a-z0-9-]+', name)
+    if match and root.is_dir():
+        directory = root / match[1]
+        with locked(root / 'registry.lock'):
+            for path, row in saved_profiles(directory).values():
+                if row['name'] == name:
+                    return path, row
+    raise ValueError(f'no remembered sandbox named {name!r}; check isoai sbx list')
 
 
 def overlapping_workspaces(root, workspace, already_remembered):
-    overlaps = {other for other in remembered_workspaces(root)
+    remembered = (Path(row['workspace']) for _, row in remembered_environments(root))
+    overlaps = {other for other in remembered
                 if other.is_relative_to(workspace) or workspace.is_relative_to(other)}
     if not already_remembered:
         for parent in workspace.parents:
@@ -122,28 +154,29 @@ def overlapping_workspaces(root, workspace, already_remembered):
     return overlaps
 
 
-def select_environment(directory, workspace, requested, stopping, source, config):
+def select_environment(directory, workspace, requested, existing_only, source, config):
     confirmed = set()
     while True:
         # Check and reserve atomically; never hold this host-wide lock during user input or SBX calls.
         with locked(directory.parent / 'registry.lock'):
-            saved = saved_profiles(directory, workspace)
+            saved = saved_profiles(directory)
             if requested is None and saved:
                 if len(saved) > 1:
                     raise ValueError(f"multiple sandboxes share {workspace}; choose --profile from: {', '.join(saved)}")
-                return next(iter(saved.values()))
+                requested = next(iter(saved))
             if requested in saved:
                 return saved[requested]
             overlaps = overlapping_workspaces(directory.parent, workspace, bool(saved))
-            if stopping:
+            if existing_only:
                 raise ValueError(f"no remembered sandbox for {requested or workspace}")
             if requested == 'opencode-omo':
                 raise ValueError("opencode-omo is for existing snapshots only; use omo-pocock for a new sandbox")
             if requested and overlaps <= confirmed:
                 path = directory / (f'environment-{requested}.json' if saved else 'environment.json')
                 directory.mkdir(exist_ok=True)
-                save(path, prepare(directory, workspace, requested, source, config))
-                return path
+                record = prepare(directory, workspace, requested, source, config)
+                save(path, record)
+                return path, record
         if not requested:
             if not sys.stdin.isatty():
                 raise ValueError(f"first launch requires --profile without a terminal; choose from {', '.join(PROFILES)}")
@@ -161,12 +194,56 @@ def select_environment(directory, workspace, requested, stopping, source, config
             confirmed = overlaps
 
 
+def environment_options(path, record):
+    profile = path.parent / record['bundle'] / 'profiles' / (record['profile'] + '.yaml')
+    if not profile.is_file():
+        raise ValueError(f"saved profile missing: {profile}; restore the snapshot before resuming {record['name']}")
+    return ['--env-arg', f"workspace={record['workspace']}", '--name', record['name'], str(profile)]
+
+
+def remove_environment(sbx, env, path, record, by_name):
+    directory = path.parent
+    name = record['name']
+    print(f'Removing {name}: guest-only state will be lost; host workspace files are not removed.', file=sys.stderr)
+    removal = [sbx, 'rm', name] if by_name else [sbx, 'env', 'rm', *environment_options(path, record)]
+    subprocess.run(removal, cwd=directory, env=env, check=True)
+    inventory = subprocess.check_output([sbx, 'ls', '--json'], cwd=directory, env=env, text=True)
+    rows = json.loads(inventory)
+    if not isinstance(rows, list) or not all(isinstance(row, dict) and isinstance(row.get('name'), str) for row in rows):
+        raise ValueError('unexpected sbx ls output; keeping launcher record')
+    if any(row['name'] == name for row in rows):
+        raise ValueError(f'{name} still exists; keeping launcher record')
+    with locked(directory.parent / 'registry.lock'):
+        bundle = directory / record['bundle']
+        if bundle.exists():
+            shutil.rmtree(bundle)
+        path.unlink()
+
+
 def launch():
     args, command = arguments(sys.argv[1:])
     home = Path.home()
-    workspace = Path.cwd().resolve()
     config = home / ".config/isoai/sbx-source"
     root = home / ".local/state/isoai/sbx"
+    os.umask(0o077)
+    if args.action in ('list', 'refresh'):
+        root.mkdir(parents=True, exist_ok=True)
+        with locked(root / 'registry.lock'):
+            if args.action == 'refresh':
+                temporary = root / 'build-generation.tmp'
+                temporary.write_text(uuid.uuid4().hex + '\n')
+                temporary.replace(root / 'build-generation')
+                print('Future sandbox preparations will refresh tool installs across all profiles. Existing snapshots are unchanged.')
+            else:
+                print('WORKSPACE\tPROFILE\tPHASE\tSANDBOX')
+                for _, row in remembered_environments(root):
+                    print(row['workspace'], row['profile'], row['phase'], row['name'], sep='\t')
+        return
+    if args.name is not None:
+        path, selected = named_environment(root, args.name)
+        workspace = Path(selected['workspace'])
+    else:
+        workspace = Path.cwd().resolve()
     # SBX may invoke Docker/buildx itself. Do not pass project PATH entries to it.
     os.environ['PATH'] = '/usr/local/bin:/usr/bin:/bin'
     user_bin = home / '.local/bin'
@@ -179,7 +256,7 @@ def launch():
     separate(workspace, Path(sbx))
     sbx = str(Path(sbx).resolve())
     source = None
-    if config.is_file():
+    if args.name is None and config.is_file():
         separate(workspace, config)
         source = Path(config.read_text().rstrip("\n"))
         if not source.is_absolute():
@@ -187,20 +264,22 @@ def launch():
         separate(workspace, source)
     key = workspace_key(workspace)
     directory = root / key
-    os.umask(0o077)
     root.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, BUILDX_BUILDER="sbx-local")
-    path = select_environment(directory, workspace, args.profile, args.action == 'stop', source, config)
+    if args.name is None:
+        path, selected = select_environment(directory, workspace, args.profile, args.action in ('stop', 'rm'), source, config)
     with locked(path.with_suffix('.lock')):
-        record = json.loads(path.read_text())
+        record = read_record(path)
         name = record["name"]
+        if name != selected['name']:
+            raise ValueError('remembered sandbox changed; list sandboxes and retry')
+        if args.action == 'rm':
+            remove_environment(sbx, env, path, record, by_name=args.name is not None)
+            return
         if args.action == "stop":
             invocation = [sbx, "stop", name]
         else:
-            profile = directory / record["bundle"] / "profiles" / (record["profile"] + ".yaml")
-            if not profile.is_file():
-                raise ValueError(f"saved profile missing: {profile}; restore the snapshot before resuming {name}")
-            options = ["--env-arg", f"workspace={workspace}", "--name", name, str(profile)]
+            options = environment_options(path, record)
             if record["phase"] == "pending":
                 print(f"Preparing {name} ({record['profile']}); saved environment: {path}", file=sys.stderr)
                 for action in ("plan", "create"):

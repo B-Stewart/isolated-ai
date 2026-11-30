@@ -122,6 +122,8 @@ tools. Kit `provides` versions identify the kit interface, not the resolved npm 
 Use `--no-cache` on the base and kit builds below for an intentional tool refresh;
 a cache hit or sandbox restart does not update the installation. Verify both
 profiles before promoting refreshed kits, especially OpenCode/OMO compatibility.
+For `isoai sbx`, run `isoai sbx refresh` once for all future profile preparations;
+see the [launcher refresh and removal workflow](../README.md#docker-sandboxes-sbx).
 
 The base installs a pinned default Node through mise during the image build.
 `tooling-node` and `tooling-npm` use a separate copy: switching or uninstalling
@@ -267,10 +269,14 @@ first real plan/create remains a field test.
 
 ### Separate image builds and optional publishing
 
-Build the shared image first:
+To rebuild **all standalone images now**, run both Bash blocks below from the
+repository root in the same shell. Set `build_flags=(--no-cache)` to rerun all
+installers, or leave it empty for normal cached builds. These builds are
+independent of the launcher's on-demand `isoai sbx refresh` workflow.
 
 ```bash
-docker build -f sbx/base/agentic-sbx-base.dockerfile \
+build_flags=(--no-cache)  # use build_flags=() for cached builds
+docker build --builder default "${build_flags[@]}" --pull -f sbx/base/agentic-sbx-base.dockerfile \
   -t local/isoai-sbx-base:scaffold sbx
 docker run --rm local/isoai-sbx-base:scaffold bash -c \
   'id; git --version; ssh -V; gh --version; bun --version; mise --version; node --version; tooling-node --version'
@@ -288,7 +294,7 @@ tags are also the inputs to the image smoke tests below:
   set -e
   for kit in sbx/workloads/* sbx/mixins/*; do
     name="${kit##*/}"
-    docker buildx build --load -t "local/isoai-sbx-$name:scaffold" \
+    docker buildx build --builder default "${build_flags[@]}" --load -t "local/isoai-sbx-$name:scaffold" \
       -f "$kit/$name.yaml" "$kit"
   done
 )
@@ -509,6 +515,12 @@ version command alone does not establish a working connection. For browser
 setup and a headless smoke test, follow the [browser note](mixins/browser/README.md).
 
 ### Stop, restart, and remove
+
+For launcher-managed sandboxes, use `isoai sbx list` and, from the listed
+workspace, `isoai sbx --profile NAME rm` so launcher state is cleaned up too.
+Alternatively, `isoai sbx rm SANDBOX_NAME` works from any directory, even if
+the original workspace is gone. Use the exact name from `isoai sbx list`.
+The direct SBX commands below apply to manually created environments.
 
 Exit the guest shell/agent first. From the host, stop by name and restart using
 the same environment invocation:

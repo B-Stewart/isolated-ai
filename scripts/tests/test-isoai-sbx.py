@@ -34,6 +34,7 @@ import json, os, sys
 with open(os.environ['LOG'], 'a') as log:
     print(json.dumps([os.environ['BUILDX_BUILDER'], *sys.argv[1:]]), file=log)
 if os.environ.get('FAIL') in sys.argv[1:3]: sys.exit(37)
+if sys.argv[1:] == ['ls', '--json']: print(os.environ.get('INVENTORY', '[]'))
 if os.environ.get('PAUSE_CREATE') and sys.argv[1:3] == ['env', 'create']:
     print('creating', flush=True)
     sys.stdin.readline()
@@ -52,10 +53,104 @@ if os.environ.get('PAUSE_CREATE') and sys.argv[1:3] == ['env', 'create']:
         result = subprocess.run([self.bin / "isoai", "sbx", *args], cwd=self.workspace, env=env,
                                 stdin=stdin, capture_output=True, text=True, timeout=20)
         self.assertEqual(result.returncode, status, result.stderr)
+        self.output = result.stdout
         return result.stderr
 
     def calls(self):
         return [json.loads(line) for line in self.log.read_text().splitlines()]
+
+    def test_refresh_applies_to_future_snapshots_across_workspaces(self):
+        self.launch('--profile', 'codex', fail='plan', status=37)
+        options = self.calls()[-1][3:]
+        old = Path(options[-1]).parents[1] / 'workloads/codex/base/versions.env'
+        original = old.read_bytes()
+        self.launch('refresh')
+        self.launch('--profile', 'codex')
+        self.assertEqual(self.calls()[-1][3:], options)
+        self.assertEqual(old.read_bytes(), original)
+        for profile in ('claude', 'omo-pocock'):
+            self.workspace = self.home / profile
+            self.workspace.mkdir()
+            self.launch('--profile', profile)
+            bundle = Path(self.calls()[-1][-1]).parents[1]
+            versions = {p.read_bytes() for p in bundle.glob('*/*/base/versions.env')}
+            self.assertEqual(len(versions), 1)
+            content = versions.pop()
+            self.assertTrue(content.startswith(original) and content != original)
+            if profile == 'claude':
+                first = content
+            else:
+                self.assertEqual(content, first)
+        self.launch('list')
+        for profile in ('codex', 'claude', 'omo-pocock'):
+            self.assertIn(f'\t{profile}\tready\t', self.output)
+
+    def test_rm_checks_result_and_preserves_siblings_and_workspace(self):
+        self.launch('rm', status=1)
+        self.launch('--profile', 'codex')
+        options = self.calls()[-1][3:]
+        bundle = Path(options[-1]).parents[1]
+        marker = self.workspace / 'keep.txt'
+        marker.touch()
+        self.launch('--profile', 'opencode', answer='yes')
+        sibling = self.calls()[-1]
+        self.launch('rm', status=1)
+        self.assertEqual(self.calls()[-1], sibling)
+        self.launch('--profile', 'codex', 'rm', fail='rm', status=37)
+        expected = ['sbx-local', 'env', 'rm', *options]
+        self.assertEqual(self.calls()[-1], expected)
+        with patch.dict(os.environ, INVENTORY=json.dumps([{'name': options[-2]}])):
+            self.launch('--profile', 'codex', 'rm', status=1)
+        self.assertTrue(bundle.is_dir())
+        self.launch('--profile', 'codex', 'rm')
+        self.assertEqual(self.calls()[-2], expected)
+        self.assertTrue(marker.is_file())
+        self.assertFalse(bundle.exists())
+        self.launch()
+        self.assertEqual(self.calls()[-1], sibling)
+        self.launch('--profile', 'codex', answer='yes')
+        self.assertNotEqual(self.calls()[-1][-2], options[-2])
+
+    def test_rm_by_exact_name_after_workspace_deleted(self):
+        original = self.workspace
+        self.launch('--profile', 'codex')
+        self.launch('--profile', 'claude', answer='yes')
+        self.launch('list')
+        names = {row.split('\t')[1]: row.split('\t')[3] for row in self.output.splitlines()[1:]}
+        name = names['claude']
+        shutil.rmtree(original)
+        self.workspace = self.home  # unrelated cwd, even one containing the launcher state
+        self.config.unlink()
+        before = self.calls()
+        self.launch('rm', name[:-1], status=1)
+        self.launch('--profile', 'codex', 'rm', name, status=2)
+        self.assertEqual(self.calls(), before)
+        self.launch('rm', name, fail='rm', status=37)
+        self.launch('list')
+        self.assertIn(name, self.output)
+        self.launch('rm', name)
+        self.assertEqual(self.calls()[-2:], [['sbx-local', 'rm', name], ['sbx-local', 'ls', '--json']])
+        self.launch('list')
+        self.assertNotIn(name, self.output)
+        self.assertIn(names['codex'], self.output)
+        self.assertFalse(original.exists())
+
+    def test_corrupt_records_are_reported_consistently_before_sbx_calls(self):
+        self.launch('--profile', 'codex')
+        before = self.calls()
+        name, profile = before[-1][-2:]
+        path = Path(profile).parents[2] / 'environment.json'
+        record = json.loads(path.read_text())
+        for content in ('[]', '{broken', json.dumps(dict(record, workspace='/other')),
+                        json.dumps(dict(record, bundle='../other'))):
+            path.write_text(content)
+            for args in [('list',), ('rm', name), ('--profile', 'codex', 'rm'), ('stop',)]:
+                with self.subTest(content=content, args=args):
+                    error = self.launch(*args, status=1)
+                    self.assertIn(f'invalid saved environment in {path}', error)
+                    self.assertNotIn('Traceback', error)
+        self.assertEqual(self.calls(), before)
+        self.assertTrue(Path(profile).is_file())
 
     def test_launch_ignores_project_path(self):
         self.launch('--profile', 'codex', path=str(self.workspace / '.venv/bin'))

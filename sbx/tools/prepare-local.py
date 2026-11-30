@@ -4,6 +4,7 @@
 from pathlib import Path
 import argparse
 import json
+import re
 import shutil
 import tempfile
 
@@ -33,7 +34,7 @@ def check_skill_names(profile, kits):
             owners[name] = source.name
 
 
-def prepare_kit(relative, destination, base_stage):
+def prepare_kit(relative, destination, base_stage, generation):
     directory = destination / relative
     shutil.copytree(SOURCE / relative, directory)
     descriptor = directory / f'{directory.name}.yaml'
@@ -46,9 +47,16 @@ def prepare_kit(relative, destination, base_stage):
     dockerfile = descriptor.with_suffix('.dockerfile')
     dockerfile.write_text(base_stage + '\n' + dockerfile.read_text())
     shutil.copytree(SOURCE / 'base', directory / 'base')
+    if generation:
+        # COPYed before the first installer RUN; changes both SBX's source
+        # identity and BuildKit's install layers without changing selectors.
+        with (directory / 'base/versions.env').open('a') as versions:
+            versions.write(f'\n# isoai build generation: {generation}\n')
 
 
-def prepare(destination, profile=None):
+def prepare(destination, profile=None, generation=None):
+    if generation is not None and not re.fullmatch('[0-9a-f]{32}', generation):
+        raise ValueError('expected a 32-character hex build generation')
     base = (SOURCE / "base/agentic-sbx-base.dockerfile").read_text()
     # Only ARGs before the first FROM select images. In local builds this
     # preamble selects the embedded stage; standalone kits keep their default.
@@ -65,7 +73,7 @@ def prepare(destination, profile=None):
                 raise ValueError(f'{path}: invalid local kit source {relative}')
             kit['source'] = f'../{relative}'
             if relative not in prepared:
-                prepare_kit(relative, destination, base_stage)
+                prepare_kit(relative, destination, base_stage, generation)
                 prepared.add(relative)
             arguments = kit.get("args", {})
             arguments.pop("base_image", None)
@@ -80,12 +88,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-parent", type=Path, default=SOURCE.parent / "_ignore")
     parser.add_argument('--profile', choices=sorted(p.stem for p in (SOURCE / 'profiles').glob('*.yaml')))
+    parser.add_argument('--build-generation', help='refresh token supplied by isoai sbx refresh')
     args = parser.parse_args()
     output_root = args.output_parent
     output_root.mkdir(exist_ok=True)
     destination = Path(tempfile.mkdtemp(prefix="sbx-local-", dir=output_root))
     try:
-        prepare(destination, args.profile)
+        prepare(destination, args.profile, args.build_generation)
     except BaseException:
         shutil.rmtree(destination)
         raise

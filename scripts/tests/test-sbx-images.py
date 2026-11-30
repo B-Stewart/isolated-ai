@@ -59,7 +59,13 @@ class SandboxImageTests(unittest.TestCase):
         return [(name, self.images[name]) for name in ("opencode", "omo-pocock", "opencode-pstack")]
 
     def test_codex_managed_daemon_starts(self):
-        self.guest(self.images['codex-pstack'], 'codex app-server daemon start && codex app-server daemon stop')
+        self.guest(self.images['codex-pstack'], '''
+            codex app-server daemon start
+            # A separate client must see the servers without launcher CLI overrides.
+            /opt/isoai/codex/bin/codex mcp get context7 >/dev/null
+            /opt/isoai/codex/bin/codex mcp get codegraph >/dev/null
+            codex app-server daemon stop
+        ''')
 
     def test_native_agent_entrypoints_and_skill_discovery_roots(self):
         common = {"agent-browser", "handoff", "diagnosing-bugs", "wait-what", "thermo-nuclear-code-quality-review"}

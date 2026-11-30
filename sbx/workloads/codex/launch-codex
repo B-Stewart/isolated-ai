@@ -1,11 +1,15 @@
 #!/bin/sh
 set -eu
 if [ -x /opt/isoai/bin/register-gstack ]; then /opt/isoai/bin/register-gstack codex; fi
-if [ -x /opt/isoai/mixins/context7/context7 ]; then
-    set -- -c 'mcp_servers.context7.command="/opt/isoai/mixins/context7/context7"' "$@"
-fi
-if [ -x /opt/isoai/mixins/codegraph/codegraph ]; then
-    set -- -c 'mcp_servers.codegraph.command="/opt/isoai/mixins/codegraph/codegraph"' \
-           -c 'mcp_servers.codegraph.args=["serve","--mcp"]' "$@"
-fi
-exec /opt/isoai/bin/launch-with-skills .agents/skills /opt/isoai/codex/bin/codex "$@"
+codex=/opt/isoai/codex/bin/codex
+# The shared background server reads guest config; CLI -c overrides force embedded mode.
+register_mcp() {
+    name=$1
+    shift
+    command=/opt/isoai/mixins/$name/$name
+    [ -x "$command" ] || return 0
+    "$codex" mcp get "$name" >/dev/null 2>&1 || "$codex" mcp add "$name" -- "$command" "$@" >&2
+}
+register_mcp context7
+register_mcp codegraph serve --mcp
+exec /opt/isoai/bin/launch-with-skills .agents/skills "$codex" "$@"

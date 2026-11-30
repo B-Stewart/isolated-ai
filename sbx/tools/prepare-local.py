@@ -19,19 +19,22 @@ def write_yaml(path, document, frontend=False):
     path.write_text(header + yaml.safe_dump(document, sort_keys=False))
 
 
-def check_skill_names(profile, kits):
+def check_skill_names(profile, kits, *, allow_identical_locks=False):
     owners = {}
     for kit in kits:
         source = profile.parent / kit['source']
         lock = source / 'skills-lock.json'
-        names = list(json.loads(lock.read_text())['skills']) if lock.exists() else []
+        entries = list(json.loads(lock.read_text())['skills'].items()) if lock.exists() else []
         for skill in source.glob('skills/*/SKILL.md'):
             frontmatter = skill.read_text().split('---', 2)[1]
-            names.append(yaml.safe_load(frontmatter)['name'])
-        for name in names:
+            entries.append((yaml.safe_load(frontmatter)['name'], None))
+        for name, entry in entries:
             if name in owners:
-                raise ValueError(f"{profile.name}: skill '{name}' in both {owners[name]} and {source.name}")
-            owners[name] = source.name
+                previous, pin = owners[name]
+                if allow_identical_locks and entry and entry.get('computedHash') and entry == pin:
+                    continue
+                raise ValueError(f"{profile.name}: skill '{name}' in both {previous} and {source.name}")
+            owners[name] = source.name, entry
 
 
 def prepare_kit(relative, destination, base_stage, generation):
@@ -80,7 +83,9 @@ def prepare(destination, profile=None, generation=None):
             if not arguments:
                 kit.pop("args", None)
         output = destination / 'profiles' / path.name
-        check_skill_names(output, document['kits'])
+        # OpenCode discovers by name across pack directories. Native launchers
+        # instead need a single symlink target per name.
+        check_skill_names(output, document['kits'], allow_identical_locks=document['agent'] == 'opencode')
         write_yaml(output, document)
 
 

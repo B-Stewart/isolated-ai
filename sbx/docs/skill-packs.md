@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | [`skills-common`](../mixins/skills-common/skills-lock.json) | `wait-what`, `handoff`, `diagnosing-bugs`, `thermo-nuclear-code-quality-review` | All |
 | [`browser`](../mixins/browser/skills-lock.json) | `agent-browser`, paired with its CLI | All except gstack |
-| [`skills-pocock`](../mixins/skills-pocock/skills-lock.json) | Remaining 22 external skills, plus the two repository starters `runtime-selection` and `verification` | `omo-pocock` |
+| [`skills-pocock`](../mixins/skills-pocock/skills-lock.json) | 28 selected Pocock skills, including the three shared with common and one retired upstream, plus the repository starters `runtime-selection` and `verification` | `omo-pocock` |
 | [`skills-pstack`](../mixins/skills-pstack/skills-lock.json) | Standalone skills from [backnotprop/pstack](https://github.com/backnotprop/pstack), including `poteto-help`, `setup-pstack`, and `poteto-mode` | `codex-pstack`, `opencode-pstack` |
 | [`skills-superpowers`](../mixins/skills-superpowers/skills-lock.json) | All 15 standalone workflow skills from [Superpowers v7.0.2](https://github.com/obra/superpowers/tree/v7.0.2/skills), including `using-superpowers`, `brainstorming`, and `writing-plans` | `codex-superpowers`, `opencode-superpowers` |
 | [`gstack`](../mixins/gstack/skills-lock.json) | Native host integration, including generated skills and the `browse` runtime | `codex-gstack`, `opencode-gstack` |
@@ -13,9 +13,6 @@ To start a Superpowers session, ask the agent to load `using-superpowers`. These
 
 The pstack lock was created with `npx skills@1 add backnotprop/pstack --skill '*' --agent opencode -y` in an empty staging directory. The mixin ships the frozen skill directories, including Codex-specific `agents/openai.yaml` files. It does not install a Cursor or Claude plugin, plugin-only agents, or automations. Try `poteto-help` first. Pocock and pstack both define `tdd` and `teach`, so profiles choose one or the other.
 
-The common and Pocock external locks were generated with the skills CLI against GitHub
-revisions whose skill directories matched the active development environment.
-Only installed directories were counted; the global lock also has stale entries.
 Built-in and plugin-provided skills remain with their owner. Separately installed
 `context7-mcp`, `clonedeps`, `codemap`, `loop-engineering`, `reflect`, `simplify`,
 and `playwright-cli` are outside these external locks. Some assume a host path,
@@ -26,8 +23,27 @@ Each standalone skill pack restores its own `skills-lock.json` during the image 
 major-selected skills CLI and `--frozen-lockfile`. Its output is copied to a
 distinct `/opt/isoai/mixins/skills-*` directory. The kit's OpenCode fragment
 registers that directory for OpenCode. Codex and Claude Code launchers link the selected skills into the guest user’s `~/.agents/skills/` or `~/.claude/skills/`, respectively.
-Local snapshot preparation rejects duplicate skill names in the same profile.
+OpenCode profiles may select two packs with the same skill if their lock entries are identical. Snapshot preparation rejects other duplicate names, including all duplicates for Codex and Claude, whose launchers need one symlink target per skill.
 Installing skills does not grant a child agent permission to use them.
+
+## Pocock skills: adoption review
+
+At [upstream `255351f` (2026-11-29)](https://github.com/mattpocock/skills/tree/255351f0a1d3a3a1b6fcf87200c1110f5e8c5777/skills), `skills-pocock` covers all 27 engineering and productivity skills. Update `diagnosing-bugs`, `handoff`, and `wait-what` in both locks so their pins stay identical. The Pocock pack also keeps `resolving-merge-conflicts` at `84fdeffd`: upstream [retired it without a replacement](https://github.com/mattpocock/skills/commit/daa01d8aa68ad5c61b68970ec2018d0ce9567be6).
+
+`pr`, `retro`, and `implement-spec` are Pocock-only. Matt's `pr` prescribes a PR-body template; both [pstack's worker](https://github.com/backnotprop/pstack/blob/942df8d2113ac7fb8197b0a648956b9e4165943a/skills/poteto-mode/worker.md) and [gstack's ship](https://github.com/garrytan/gstack/blob/0b7af8acfd2756e4ad99b6080c93844f88943c8f/ship/sections/pr-body.md) prescribe their own. [gstack's `retro`](https://github.com/garrytan/gstack/blob/0b7af8acfd2756e4ad99b6080c93844f88943c8f/retro/SKILL.md) is a weekly engineering retrospective; Matt's reviews a single coding session. `implement-spec` uses Pocock's `tdd` and `code-review` to implement tickets on one integration branch.
+
+**Four miscellaneous skills** are narrower choices: `git-guardrails-claude-code` installs Claude-specific Git hooks; `setup-pre-commit` configures Husky and lint-staged; `migrate-to-shoehorn` replaces TypeScript test assertions with partial fixtures; `scaffold-exercises` creates course exercise layouts.
+
+**Eight upstream betas** are outside the plugin and may change or disappear:
+
+| Use case | Candidates |
+| --- | --- |
+| Multi-session coordination | `chief-of-staff` (delegation and a dated wiki), `claude-handoff` (requires `claude --bg`; the common `handoff` already writes a portable summary) |
+| Workflow design | `loop-me` (interview toward workflow specs), `software-factory` (shared vocabulary for automation tasks and services) |
+| TypeScript architecture | `setup-ts-deep-modules` (enforce module boundaries with dependency-cruiser) |
+| Article writing | `writing-fragments` (collect material), `writing-beats` (sequence ideas), `writing-shape` (draft paragraph by paragraph) |
+
+Refresh verification: both locks restored with `--frozen-lockfile`; the 24 refreshed and three newly packaged skill directories matched upstream byte-for-byte. Both mixins built through their v3 YAML descriptors. A fresh SBX guest was not tested (SBX CLI unavailable).
 
 ## gstack
 

@@ -3,19 +3,19 @@
   "skills": {
     "diagnosing-bugs": {
       "source": "mattpocock/skills",
-      "ref": "84fdeffd12f2ee307994d1eb6feb48173b6e0502",
-      "commit": "84fdeffd12f2ee307994d1eb6feb48173b6e0502",
+      "ref": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777",
+      "commit": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777",
       "sourceType": "github",
       "skillPath": "skills/engineering/diagnosing-bugs/SKILL.md",
-      "computedHash": "0ebcda7bb7ce564f8a2dc233d34551a478e715145084dcde5cd6b0077c5424c0"
+      "computedHash": "87c78ae966e591f9ceb177789cc5cc9de69277cd26679ffd36ca5300f430d513"
     },
     "handoff": {
       "source": "mattpocock/skills",
-      "ref": "84fdeffd12f2ee307994d1eb6feb48173b6e0502",
-      "commit": "84fdeffd12f2ee307994d1eb6feb48173b6e0502",
+      "ref": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777",
+      "commit": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777",
       "sourceType": "github",
       "skillPath": "skills/productivity/handoff/SKILL.md",
-      "computedHash": "7caab20cd3b98bd88902e345a4b9063fd2e78e557a062f5b5e706008766042bd"
+      "computedHash": "f60a2c3688379b7a306b3a7b8dd4120eab39da44c74fa2cb62d6424935f04aa7"
     },
     "thermo-nuclear-code-quality-review": {
       "source": "cursor/plugins",
@@ -27,11 +27,11 @@
     },
     "wait-what": {
       "source": "mattpocock/skills",
-      "ref": "84fdeffd12f2ee307994d1eb6feb48173b6e0502",
-      "commit": "84fdeffd12f2ee307994d1eb6feb48173b6e0502",
+      "ref": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777",
+      "commit": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777",
       "sourceType": "github",
       "skillPath": "skills/productivity/wait-what/SKILL.md",
-      "computedHash": "256d258a41b3b2cf4208edf1c1366a92adabc75ff7157c799a3498089c0ee62c"
+      "computedHash": "70c9bf9f5a84b6849760f9492f569d5aa12307a0310323fde5f583144730c26c"
     }
   }
 }

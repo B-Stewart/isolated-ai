@@ -151,7 +151,27 @@ class SandboxConfigTests(unittest.TestCase):
             (root / 'custom/skills/test').mkdir(parents=True)
             (root / 'custom/skills/test/SKILL.md').write_text('---\nname: tdd\n---\n')
             with self.assertRaisesRegex(ValueError, 'tdd.*custom.*skills-pocock'):
-                check(root / 'profile.yaml', [{'source': 'custom'}, {'source': str(MIXINS / 'skills-pocock')}])
+                check(root / 'profile.yaml', [{'source': 'custom'}, {'source': str(MIXINS / 'skills-pocock')}],
+                      allow_identical_locks=True)
+
+    def test_pocock_mirrors_common_pins_without_allowing_drift(self):
+        common = json.loads((MIXINS / 'skills-common/skills-lock.json').read_text())['skills']
+        pocock = json.loads((MIXINS / 'skills-pocock/skills-lock.json').read_text())['skills']
+        self.assertEqual({k: v for k, v in pocock.items() if k in common},
+                         {k: v for k, v in common.items() if v['source'] == 'mattpocock/skills'})
+        check = runpy.run_path(str(SBX / 'tools/prepare-local.py'))['check_skill_names']
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            kits = [{'source': str(MIXINS / 'skills-common')}, {'source': '.'}]
+            lock = root / 'skills-lock.json'
+            pin = common['handoff'].copy()
+            lock.write_text(json.dumps({'skills': {'handoff': pin}}))
+            with self.assertRaisesRegex(ValueError, 'handoff'):
+                check(root / 'native.yaml', kits)
+            pin['computedHash'] = 'f' * 64
+            lock.write_text(json.dumps({'skills': {'handoff': pin}}))
+            with self.assertRaisesRegex(ValueError, 'handoff'):
+                check(root / 'opencode.yaml', kits, allow_identical_locks=True)
 
     def test_native_workloads_bind_only_the_selected_subscription(self):
         for agent, service, host, path in [

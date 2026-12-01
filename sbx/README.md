@@ -55,6 +55,14 @@ for Claude Code. Approve the binding during creation. Codex uses the ChatGPT end
 Claude Code reads an SBX-rendered sentinel credential in its guest home. Keep normal
 agent approval and workspace trust prompts. A new profile can share the same clone
 after confirmation; use separate clones for independent edits.
+
+All four Codex profiles default to `workspace-write` with network access enabled.
+Tool commands can reach any destination permitted by the guest's SBX network
+policy without a second Codex domain allowlist. Existing guests keep their
+configuration: to adopt the default in place, merge `sandbox_mode = "workspace-write"`
+at the top level and `network_access = true` under `[sandbox_workspace_write]`
+in the guest's `~/.codex/config.toml`, then start a new Codex session.
+
 Previously created `opencode-omo` snapshots still resume with bare `isoai sbx`.
 The research behind the custom-base decision is in
 [the image analysis](docs/opencode-image-analysis.md).

@@ -1,5 +1,10 @@
 # SBX proxies the host's ChatGPT OAuth credential for this endpoint.
 model_provider = "sbx"
+sandbox_mode = "workspace-write"
+
+# Let SBX's guest proxy and host policy decide which destinations are reachable.
+[sandbox_workspace_write]
+network_access = true
 
 [model_providers.sbx]
 name = "Sandbox OpenAI"

@@ -97,7 +97,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     output_root = args.output_parent
     output_root.mkdir(exist_ok=True)
-    destination = Path(tempfile.mkdtemp(prefix="sbx-local-", dir=output_root))
+    # The launcher maps '_' to '-' for SBX names, which must end in an alphanumeric.
+    destination = Path(tempfile.mkdtemp(prefix="sbx-local-", suffix="0", dir=output_root))
     try:
         prepare(destination, args.profile, args.build_generation)
     except BaseException:

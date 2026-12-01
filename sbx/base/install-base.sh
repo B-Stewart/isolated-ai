@@ -9,7 +9,8 @@ if [[ "$(dpkg --print-architecture)" != amd64 ]]; then
 fi
 apt-get update
 apt-get install -y --no-install-recommends \
-  bash ca-certificates curl git "gh=${GH_MAJOR}.*" jq openssh-client ripgrep unzip sudo socat tini xz-utils
+  bash ca-certificates curl git "gh=${GH_MAJOR}.*" jq openssh-client ripgrep unzip sudo socat tini xz-utils \
+  chromium chromium-sandbox fonts-liberation
 rm -rf /var/lib/apt/lists/*
 
 mkdir -p /opt/isoai/bin /opt/isoai/mise /etc/isoai/mise /var/lib/isoai/mise

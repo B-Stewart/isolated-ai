@@ -67,6 +67,32 @@ class SandboxImageTests(unittest.TestCase):
             codex app-server daemon stop
         ''')
 
+    def test_browser_renders_loopback_page_without_provisioning(self):
+        self.guest(self.images['codex-pstack'], '''
+            test "$(id -u)" = 1000
+            tooling-node --input-type=module <<'JS'
+import { createServer } from 'node:http';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import assert from 'node:assert/strict';
+const run = promisify(execFile);
+const server = createServer((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end('<script>document.title = "Rendered in Chromium"</script>');
+});
+try {
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    await run('agent-browser', ['open', `http://127.0.0.1:${server.address().port}`]);
+    const { stdout } = await run('agent-browser', ['get', 'title']);
+    assert.equal(stdout.trim(), 'Rendered in Chromium');
+    await run('agent-browser', ['close']);
+} finally {
+    server.close();
+    server.closeAllConnections();
+}
+JS
+        ''')
+
     def test_native_agent_entrypoints_and_skill_discovery_roots(self):
         common = {"agent-browser", "handoff", "diagnosing-bugs", "wait-what", "thermo-nuclear-code-quality-review"}
         for profile in ("codex", "codex-pstack", "codex-superpowers", "codex-gstack", "claude"):

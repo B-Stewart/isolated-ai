@@ -1,51 +1,47 @@
-# Browser mixin provisioning
+# Browser checks in SBX
 
-Installs the `agent-browser` CLI from the major selected in [install.sh](install.sh) and exposes it at
-`/opt/isoai/mixins/browser/bin/agent-browser`, also exposed on PATH.
-Provisioning remains an explicit guest operation; image builds and sandbox
-startup install neither the browser nor its Linux libraries.
+New SBX images include `/usr/bin/chromium`, its Linux libraries and fonts. The
+browser mixin adds `agent-browser` and its skill; no guest download is needed.
+The two gstack profiles use [their own browser workflow](../../docs/skill-packs.md#gstack).
 
-## Provision as the guest user
+## Check native rendering
 
-Open a guest shell using the [experiment guide](../../README.md#guest-shell-and-diagnostics),
-then run as `agent` (UID 1000):
+In a fresh guest, as `agent`:
 
 ```bash
-/opt/isoai/mixins/browser/install-browser
-```
-
-The helper runs the installed CLI's `install --with-deps`: it installs Debian
-libraries through sudo and downloads Chrome for Testing into the guest user's
-cache. Do not prefix the helper with sudo, which would put browser state under
-root's home. Package-manager or download failures propagate as a nonzero exit.
-The helper can be rerun after interrupted provisioning or when checking an
-existing guest. It installs dependencies again as needed; it does not remove
-browser state. Browser selection follows the pinned CLI's installer, not a
-separately pinned Chrome version, so record the downloaded version per run.
-
-The mixin allows `deb.debian.org:80` for the shared base's Debian bookworm apt
-sources, plus the declared browser-download hosts over HTTPS. The base preserves
-SBX proxy variables through sudo. If you override apt sources or a download
-redirect needs another destination, inspect the blocked request and permit the
-specific destination before retrying. Websites under test need their own rules.
-
-## Headless smoke test
-
-Use an inline page first so no additional website allowlist entry is needed:
-
-```bash
-export AGENT_BROWSER_SESSION=sbx-browser-smoke
-agent-browser --version
+chromium --version
 agent-browser open 'data:text/html,<title>SBX browser smoke</title><h1>Browser ready</h1>'
 agent-browser get title
-agent-browser snapshot
-agent-browser eval navigator.userAgent
 agent-browser screenshot /tmp/sbx-browser-smoke.png
 agent-browser close
 ```
 
-Expect the title `SBX browser smoke`, a heading containing `Browser ready`, and
-a nonempty PNG. Run provisioning a second time and repeat the smoke test.
-Then test a real project page under the intended SBX network policy. Copy any
-wanted screenshots out before removing the sandbox. CLI version output alone
-does not verify browser installation or launch.
+Expect `SBX browser smoke` and a nonempty screenshot. For a self-contained HTML
+export, open its absolute `file:///…` URL with `agent-browser --allow-file-access open`.
+For an app that needs HTTP, bind the dev server to `127.0.0.1` and open its URL
+from the same guest. Neither workflow needs a port published on the host.
+
+## If Codex reports a blocked port
+
+Run this in the Codex tool shell and compare with the same command in the
+[guest shell](../../README.md#guest-shell-and-diagnostics):
+
+```bash
+tooling-node -e 'require("node:net").createServer().listen(0,"127.0.0.1",function(){console.log("loopback OK");this.close()})'
+```
+
+If only Codex gets `EPERM`, the image can listen but that tool invocation cannot.
+Use the normal approval flow for the specific browser test, or run it yourself
+in the guest. Even an inline page can require local browser-control sockets.
+If the guest probe also fails, record its error and check the SBX runtime before
+changing Codex settings. External website allowlists do not grant bind permission.
+
+Existing snapshots retain their original kit. On an older browser-mixin guest,
+run `/opt/isoai/mixins/browser/install-browser` once as `agent`, or create a new
+sandbox from the updated checkout.
+
+**Verification:** In a network-disabled Docker composition of the Codex workload
+and browser kit, UID 1000 rendered a JavaScript-set title over loopback and saved
+a screenshot of a standalone HTML export using Debian Chromium 156.0.8078.114.
+The previous composition failed the same loopback test with `Chrome not found`.
+The updated image still needs a fresh SBX run from inside the Codex tool shell.

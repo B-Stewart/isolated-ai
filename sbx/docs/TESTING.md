@@ -92,12 +92,10 @@ and separate clones for the plain and OMO profiles.
 - [ ] If GitHub integration is wanted, authenticate inside the guest through an
   approved mechanism and perform a read-only `gh` query. No host credentials are
   assumed to have been copied.
-- [ ] Provision the browser and Linux libraries explicitly using the
-  [browser note](../mixins/browser/README.md). Permit only needed download/test
-  destinations. Open a known test page headlessly, inspect its content, and save
-  a screenshot. Run provisioning twice as the guest user to check repeatability;
-  a failed package install must fail the command. CLI installation alone does
-  not satisfy this gate. Record the downloaded browser's version.
+- [ ] On a fresh browser-mixin guest, follow the [browser checks](../mixins/browser/README.md)
+  without provisioning. Open a known page headlessly, inspect its rendered content
+  and save a screenshot. Check a loopback project URL from the agent tool shell
+  too; if it fails, compare with the guest-shell probe. Record the browser version.
 
 ## 4. Subscription sign-in and optional agent tests
 
@@ -188,6 +186,6 @@ until an actual SBX run establishes the result.
 | Plan, creation, and isolation | |
 | Shell modes and project/tooling Node | |
 | Context7 query; CodeGraph exploration; skills | |
-| Browser version, repeat provisioning, screenshot | |
+| Browser version, rendering, loopback access, screenshot | |
 | Effective models; plain/OMO inference or skip reason | |
 | Stop/restart persistence; removal | |

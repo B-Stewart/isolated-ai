@@ -13,7 +13,7 @@ directly without the launcher, use [local source testing](#local-source-testing-
 
 ```text
 agent-neutral base image
-  Linux essentials, Git/SSH, GitHub CLI, Bun, mise, default tooling Node
+  Linux essentials, Git/SSH, GitHub CLI, Bun, mise, default tooling Node, Chromium
   |
   +-- OpenCode workload: installs and launches OpenCode
         +-- Context7 MCP mixin
@@ -174,8 +174,9 @@ Browser provisioning and OMO
 compatibility are separate checks, not properties guaranteed by a valid YAML file.
 The [skill pack inventory](docs/skill-packs.md) describes the repo-owned starters,
 external lockfiles, profile selection, and how to update one pack.
-The browser kit installs the CLI only: see its [provisioning note](mixins/browser/README.md)
-before attempting browser automation. Network rules are a starter allowlist;
+The shared base installs Debian Chromium with its runtime dependencies. The browser
+kit adds `agent-browser`; see [browser checks](mixins/browser/README.md) for a
+rendering smoke test and how to diagnose blocked local ports. Network rules are a starter allowlist;
 project registries, websites under test, and system-package mirrors may require
 additional explicitly approved destinations.
 

@@ -439,7 +439,8 @@ absent, `rm` removes just the record and snapshot. If removal or the inventory
 check fails, the record is retained. Use `stop` instead to
 keep guest state. For standalone image builds, see the [SBX build guide](sbx/README.md#separate-image-builds-and-optional-publishing).
 
-For browser provisioning and diagnostics, see the [SBX guide](sbx/README.md).
+New SBX images include Debian Chromium. For a rendering check or a blocked
+localhost port, see [browser checks in SBX](sbx/mixins/browser/README.md).
 The [launcher field test](sbx/docs/TESTING.md#launcher-integration) covers
 the first real-repository workflow.
 

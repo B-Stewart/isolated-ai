@@ -472,12 +472,12 @@ approve it in the environment plan. No API-key fallback is declared.
 SBX renders placeholder tokens into
 `~/.local/share/opencode/sbx-openai.json` inside the guest. The launcher imports
 only those sentinels into OpenCode v2's credential database using the
-`chatgpt-browser` method and stable `sbx-openai` ID. Repeated imports skip that ID,
-preserving the stored expiry after refresh. The proxy substitutes real tokens
-for requests to `chatgpt.com` and intercepts refresh at
-`auth.openai.com/oauth/token`, returning sentinels to the guest. Both hosts are
-allowed by the workload. This follows Docker's upstream OpenCode integration;
-actual proxy routing and refresh remain field-test checkpoints.
+`chatgpt-browser` method and stable `sbx-openai` ID. The importer gives these
+placeholders a 2100-01-01 expiry because the rendered timestamp can stay stale
+after host sign-in, causing OpenCode to attempt a refresh and fail with 401
+before inference. This does not extend real token lifetimes. SBX handles the
+real OAuth tokens and substitutes them on requests to `chatgpt.com`. The
+rendered file is left intact. Repeat launches skip the existing credential.
 
 Cancel any pending guest `auth login` with Ctrl+C. A guest browser login caused
 an unreachable localhost callback in the first field test. Regenerate local
@@ -503,6 +503,28 @@ API keys use separate API billing/credits rather than the ChatGPT/Codex allowanc
 Eligible Pro/Business subscriptions may offer a separately claimed
 [API-credit benefit](https://developers.openai.com/api/docs/guides/chatgpt-api-credits);
 that benefit does not cover Codex usage through API keys.
+
+#### Repair an existing OpenCode sandbox
+
+New preparations use the updated importer automatically. In an older sandbox
+with `Sandbox OpenAI` already stored, close OpenCode and run the following from
+the **project directory on the host**. The registered trusted checkout must
+contain the updated importer. Substitute the affected profile for `opencode`.
+
+```bash
+kit=$(cat "$HOME/.config/isoai/sbx-source")
+isoai sbx --profile opencode stop
+isoai sbx --profile opencode -- sh -s -- --repair < "$kit/sbx/workloads/opencode/files/import-sbx-oauth.sh"
+isoai sbx --profile opencode -- opencode run --standalone 'Reply with OK'
+isoai sbx --profile opencode stop
+isoai sbx --profile opencode -- opencode run --standalone 'Reply with OK'
+```
+
+The one-time repair replaces and selects only the guest's `sbx-openai` account
+using OpenCode's CLI. Sessions and other saved accounts remain in the database.
+Both requests should get a model response (subscription usage applies).
+`skipped 1 already present` on subsequent imports is expected. Check again
+after the host access token expires to verify SBX renewal.
 
 ### Guest shell and diagnostics
 

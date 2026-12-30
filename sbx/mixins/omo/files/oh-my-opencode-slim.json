@@ -1,15 +1,192 @@
 {
   "autoUpdate": false,
-  "multiplexer": {"type": "none"},
-  "disabled_mcps": ["context7", "gh_grep"],
+  "multiplexer": {
+    "type": "none"
+  },
+  "disabled_mcps": [
+    "context7",
+    "gh_grep"
+  ],
+  "showStartupToast": false,
+  "preset": "oai-fast",
+  "presets": {
+    "oai": {
+      "orchestrator": {
+        "model": "openai/gpt-6.2-sol",
+        "variant": "high",
+        "skills": [
+          "*",
+          "code-review",
+          "research"
+        ],
+        "mcps": [
+          "*",
+          "!context7"
+        ]
+      },
+      "oracle": {
+        "model": "openai/gpt-6.3-astra",
+        "variant": "high",
+        "skills": [
+          "simplify",
+          "codebase-design",
+          "thermo-nuclear-code-quality-review"
+        ],
+        "mcps": [
+          "codegraph"
+        ]
+      },
+      "librarian": {
+        "model": "openai/gpt-6-luna",
+        "variant": "low",
+        "skills": [],
+        "mcps": [
+          "context7",
+          "gh_grep"
+        ]
+      },
+      "explorer": {
+        "model": "openai/gpt-6-luna",
+        "variant": "low",
+        "skills": [],
+        "mcps": [
+          "codegraph"
+        ]
+      },
+      "designer": {
+        "model": "openai/gpt-6-luna",
+        "variant": "medium",
+        "skills": [
+          "agent-browser"
+        ],
+        "mcps": [
+          "codegraph"
+        ]
+      },
+      "fixer": {
+        "model": "openai/gpt-6-luna",
+        "variant": "high",
+        "skills": [
+          "tdd",
+          "diagnosing-bugs",
+          "codebase-design",
+          "agent-browser"
+        ],
+        "mcps": [
+          "codegraph"
+        ]
+      },
+      "council": {
+        "model": "openai/gpt-6.2-sol",
+        "variant": "high"
+      }
+    },
+    "oai-fast": {
+      "orchestrator": {
+        "model": "openai/gpt-6.2-sol-fast",
+        "variant": "high",
+        "skills": [
+          "*",
+          "code-review",
+          "research"
+        ],
+        "mcps": [
+          "*",
+          "!context7"
+        ]
+      },
+      "oracle": {
+        "model": "openai/gpt-6.3-astra-fast",
+        "variant": "high",
+        "skills": [
+          "simplify",
+          "codebase-design",
+          "thermo-nuclear-code-quality-review"
+        ],
+        "mcps": [
+          "codegraph"
+        ]
+      },
+      "librarian": {
+        "model": "openai/gpt-6-luna-fast",
+        "variant": "low",
+        "skills": [],
+        "mcps": [
+          "context7",
+          "gh_grep"
+        ]
+      },
+      "explorer": {
+        "model": "openai/gpt-6-luna-fast",
+        "variant": "low",
+        "skills": [],
+        "mcps": [
+          "codegraph"
+        ]
+      },
+      "designer": {
+        "model": "openai/gpt-6-luna-fast",
+        "variant": "medium",
+        "skills": [
+          "agent-browser"
+        ],
+        "mcps": [
+          "codegraph"
+        ]
+      },
+      "fixer": {
+        "model": "openai/gpt-6-luna-fast",
+        "variant": "high",
+        "skills": [
+          "tdd",
+          "diagnosing-bugs",
+          "codebase-design",
+          "agent-browser"
+        ],
+        "mcps": [
+          "codegraph"
+        ]
+      },
+      "council": {
+        "model": "openai/gpt-6.3-astra-fast",
+        "variant": "high"
+      }
+    }
+  },
+  "council": {
+    "default_preset": "prompted_balance",
+    "presets": {
+      "prompted_balance": {
+        "alpha": {
+          "model": "openai/gpt-6.3-astra",
+          "variant": "high",
+          "prompt": "Focus on correctness, edge cases, and failure modes. Identify what evidence would change your conclusion."
+        },
+        "beta": {
+          "model": "github-copilot/claude-sonnet-4.6",
+          "prompt": "Focus on architecture, maintainability, and the simplest workable design. Challenge unnecessary complexity."
+        },
+        "gamma": {
+          "model": "openai/gpt-6.2-sol",
+          "variant": "high",
+          "prompt": "Independently challenge the proposed approach. Offer a concrete alternative and its trade-offs."
+        }
+      }
+    }
+  },
   "agents": {
-    "orchestrator": {"model": "openai/gpt-6-astra-ultrafast"},
-    "oracle": {"model": "openai/gpt-6-astra-ultrafast"},
-    "explorer": {"model": "openai/gpt-6-astra-ultrafast"},
-    "designer": {"model": "openai/gpt-6-astra-ultrafast"},
-    "fixer": {"model": "openai/gpt-6-astra-ultrafast"},
-    "observer": {"model": "openai/gpt-6-astra-ultrafast"},
-    "council": {"model": "openai/gpt-6-astra-ultrafast"},
-    "councillor": {"model": "openai/gpt-6-astra-ultrafast"}
+    "fast-generic": {
+      "model": "openai/gpt-6-luna",
+      "variant": "low",
+      "description": "Runs routine checks and explicitly requested git commit or push tasks without editing source code.",
+      "prompt": "You are a fast execution agent for routine command work. Run the requested commands, inspect their results, and report concise outcomes. For commits or pushes, first inspect git status, diff, and recent log. Stage only intended files, avoid secrets, and follow the repository's commit-message style. Never amend, rebase, reset --hard, clean, force-push, delete branches, or perform other destructive history operations unless the user explicitly requests that action. Do not edit source code or make design decisions.",
+      "orchestratorPrompt": "@fast-generic\n- Delegate routine lint, typecheck, test, build, and git inspection tasks; delegate ordinary commits or pushes when requested. Do not delegate code edits, architecture, debugging strategy, documentation research, or destructive git operations.",
+      "permission": {
+        "edit": "deny",
+        "task": "deny"
+      },
+      "skills": [],
+      "mcps": []
+    }
   }
 }

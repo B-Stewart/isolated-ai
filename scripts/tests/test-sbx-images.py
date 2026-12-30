@@ -259,16 +259,18 @@ JS
             /opt/isoai/runtime/launch-opencode debug config >/dev/null
         """)
 
-    def test_sbx_oauth_import_into_existing_database_is_idempotent(self):
+    def test_sbx_oauth_expired_placeholder_stays_usable_across_launches(self):
         for variant, image in self.opencode_images():
             with self.subTest(profile=variant):
                 result = json.loads(self.guest(image, """
                     opencode auth list --standalone >/dev/null
-                    cat > "$HOME/.local/share/opencode/sbx-openai.json" <<'EOF'
-{"openai":{"type":"oauth","access":"oai-oat01-proxy-managed","refresh":"oai-ort01-proxy-managed","expires":4102444800000}}
+                    auth="$HOME/.local/share/opencode/sbx-openai.json"
+                    cat > "$auth" <<'EOF'
+{"openai":{"type":"oauth","access":"oai-oat01-proxy-managed","refresh":"oai-ort01-proxy-managed","expires":1}}
 EOF
                     opencode debug config >/dev/null
                     /opt/isoai/runtime/launch-opencode debug config >/dev/null
+                    jq -e '.openai.expires == 1' "$auth" >/dev/null
                     opencode auth export --standalone
                 """))
                 self.assertEqual(len(result), 1)
@@ -281,6 +283,25 @@ EOF
                     "access": "oai-oat01-proxy-managed",
                     "refresh": "oai-ort01-proxy-managed", "expires": 4102444800000,
                 })
+
+    def test_sbx_oauth_repair_replaces_only_the_managed_account(self):
+        result = json.loads(self.guest(self.images['opencode'], """
+            cli=/opt/isoai/opencode/vendor/node_modules/.bin/opencode
+            cat > "$HOME/.local/share/opencode/sbx-openai.json" <<'EOF'
+{"openai":{"type":"oauth","access":"oai-oat01-proxy-managed","refresh":"oai-ort01-proxy-managed","expires":1}}
+EOF
+            "$cli" auth import --standalone <<'EOF'
+[{"id":"other","integrationID":"openai","label":"Other","active":false,"value":{"type":"key","key":"synthetic"}},
+ {"id":"sbx-openai","integrationID":"openai","label":"Sandbox OpenAI","active":true,"value":{"type":"oauth","methodID":"chatgpt-browser","access":"oai-oat01-proxy-managed","refresh":"oai-ort01-proxy-managed","expires":1}}]
+EOF
+            /opt/isoai/opencode/import-sbx-oauth --repair
+            opencode auth export --standalone
+        """))
+        accounts = {row['id']: row for row in result}
+        self.assertEqual(set(accounts), {'other', 'sbx-openai'})
+        self.assertEqual(accounts['other']['value']['key'], 'synthetic')
+        self.assertEqual(accounts['sbx-openai']['value']['expires'], 4102444800000)
+        self.assertTrue(accounts['sbx-openai']['active'])
 
     def test_sbx_oauth_import_rejects_non_sentinel_credentials(self):
         self.guest(self.images["opencode"], """

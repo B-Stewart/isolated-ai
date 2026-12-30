@@ -1,4 +1,4 @@
 {
-  "model": "openai/gpt-6-astra-ultrafast",
+  "model": "openai/gpt-6.3-astra",
   "update": "disable"
 }

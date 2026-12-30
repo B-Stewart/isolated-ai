@@ -88,6 +88,16 @@ else:
     def calls(self):
         return [json.loads(line) for line in self.log.read_text().splitlines()]
 
+    def test_help_lists_current_profiles(self):
+        expected = [p.stem for p in (ROOT / 'sbx/profiles').glob('*.yaml')]
+        for args in [('help',), ('sbx', '--help')]:
+            output = subprocess.check_output([self.bin / 'isoai', *args], cwd=self.workspace,
+                                             env={'HOME': str(self.home)}, text=True)
+            profiles = output.split('Available SBX profiles', 1)[1].split('\n', 1)[1]
+            profiles = profiles.split('Saved sandboxes only:', 1)[0]
+            self.assertCountEqual(profiles.replace(',', ' ').split(), expected)
+        self.assertEqual(self.calls(), [])
+
     def test_missing_builder_created_before_first_build_only(self):
         self.builder.write_text('missing')
         self.launch('--profile', 'codex')

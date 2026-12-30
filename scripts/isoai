@@ -14,6 +14,11 @@ usage() {
   printf 'Launches an isolated-ai container (default image: braydens/agentic-base:latest).\n'
   printf 'The only supported image selector is gd (braydens/agentic-gamedev:latest).\n'
   printf '%s\n' '--code opens VS Code; --docker grants access to the host Docker socket; a command after -- runs in the container.'
+  printf '\nAvailable SBX profiles (isoai sbx --profile PROFILE):\n'
+  printf '  opencode, omo-pocock, codex, claude\n'
+  printf '  opencode-pstack, opencode-superpowers, opencode-gstack\n'
+  printf '  codex-pstack, codex-superpowers, codex-gstack\n'
+  printf 'Saved sandboxes only: opencode-omo\n'
 }
 
 if [[ ${1:-} == sbx ]]; then

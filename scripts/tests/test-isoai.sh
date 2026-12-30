@@ -161,6 +161,7 @@ for args in 'help' '--help' '-h'; do
   assert_has "$(<"$tmp/out")" '--code|-c'
   assert_has "$(<"$tmp/out")" '--docker|-d'
   assert_has "$(<"$tmp/out")" 'braydens/agentic-base:latest'
+  assert_has "$(<"$tmp/out")" 'Available SBX profiles'
   [[ ! -s $LOG && ! -e "$HOME/.agents" ]] || fail 'help caused side effects'
 done
 

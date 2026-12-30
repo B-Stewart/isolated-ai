@@ -23,8 +23,11 @@ SAVED_PROFILES = (*PROFILES, "opencode-omo")
 
 def arguments(argv):
     parser = argparse.ArgumentParser(prog="isoai sbx", allow_abbrev=False,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter,
+                                     epilog="Available SBX profiles:\n  " + "\n  ".join(PROFILES),
                                      usage="%(prog)s {list,refresh} | rm NAME | [--profile PROFILE] [stop | rm | -- COMMAND ...]")
-    parser.add_argument("--profile", choices=SAVED_PROFILES, help="profile for this workspace (opencode-omo: saved sandboxes only)")
+    parser.add_argument("--profile", choices=SAVED_PROFILES, metavar="PROFILE",
+                        help="profile for this workspace (opencode-omo: saved sandboxes only)")
     parser.add_argument("action", nargs="?", choices=["list", "refresh", "stop", "rm"],
                         help="list remembered sandboxes, refresh future kit builds, stop or remove a workspace sandbox")
     parser.add_argument('name', nargs='?', help='exact remembered sandbox name from isoai sbx list (rm only)')

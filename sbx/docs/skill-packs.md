@@ -6,8 +6,8 @@
 | [`browser`](../mixins/browser/skills-lock.json) | `agent-browser`, paired with its CLI | All except gstack |
 | [`skills-pocock`](../mixins/skills-pocock/skills-lock.json) | 28 selected Pocock skills, including the three shared with common and one retired upstream, plus the repository starters `runtime-selection` and `verification` | `omo-pocock` |
 | [`skills-pstack`](../mixins/skills-pstack/skills-lock.json) | Standalone skills from [backnotprop/pstack](https://github.com/backnotprop/pstack), including `poteto-help`, `setup-pstack`, and `poteto-mode` | `codex-pstack`, `opencode-pstack` |
-| [`skills-superpowers`](../mixins/skills-superpowers/skills-lock.json) | All 15 standalone workflow skills from [Superpowers v7.0.2](https://github.com/obra/superpowers/tree/v7.0.2/skills), including `using-superpowers`, `brainstorming`, and `writing-plans` | `codex-superpowers`, `opencode-superpowers` |
-| [`gstack`](../mixins/gstack/skills-lock.json) | Native host integration, including generated skills and the `browse` runtime | `codex-gstack`, `opencode-gstack` |
+| [`skills-superpowers`](../mixins/skills-superpowers/skills-lock.json) | All 15 standalone workflow skills from [Superpowers v7.1.0](https://github.com/obra/superpowers/tree/v7.1.0/skills), including `using-superpowers`, `brainstorming`, and `writing-plans` | `codex-superpowers`, `opencode-superpowers` |
+| [`gstack`](../mixins/gstack/skills-lock.json) | [gstack v1.116.2.0](https://github.com/garrytan/gstack/releases/tag/v1.116.2.0) native host integration, including generated skills and the `browse` runtime | `codex-gstack`, `opencode-gstack` |
 
 To start a Superpowers session, ask the agent to load `using-superpowers`. These profiles use native skill discovery, without the upstream plugin's automatic session hook.
 

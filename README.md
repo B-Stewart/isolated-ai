@@ -35,6 +35,10 @@ Skip to:
 
 ## Usage
 
+From the repository root, run `make help` to list shortcuts for image builds,
+launcher installation, sandbox management, and checks. Use `make install` to
+install or update the launcher, then `isoai help` to see the available SBX profiles.
+
 ### First-run setup
 
 Do these once on the WSL host before launching anything. Everything below assumes you've completed this block.
@@ -583,6 +587,12 @@ Check the command as `agent` in the finished image; a successful builder install
 alone can leave a missing or dangling command.
 
 ### Build the images
+
+Run `make build` to build both images or **`make rebuild`** to update them.
+The latter pulls the latest `node:24-slim`, rebuilds the base with `--no-cache`,
+then rebuilds gamedev (Linux amd64) with `--no-cache` from that local base.
+For the base alone, use `make build-base` or `make rebuild-base`. Existing
+containers keep their original images. For new SBX sandboxes, use `make sbx-refresh`.
 
 #### Image tool version policy (reviewed 2026-10-20)
 

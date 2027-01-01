@@ -163,7 +163,7 @@ JS
                 if variant not in ("opencode", "opencode-gstack"):
                     packs.append("skills-" + variant.split("-")[1])
                 self.assertEqual(document["skills"], [f"/opt/isoai/mixins/{pack}" for pack in packs])
-                self.assertEqual(bool(document["plugins"]), variant == "omo-pocock")
+                self.assertEqual(document["plugins"], result["generated"]["plugins"])
                 self.assertEqual(result["sidecar"], variant == "omo-pocock")
                 self.assertEqual(result["package"], variant == "omo-pocock")
 
@@ -185,13 +185,18 @@ JS
                     ! command -v agent-browser
                 ''')
 
-    def test_omo_registers_runtime_agents_only_in_omo_profile(self):
-        expected_agents = {"orchestrator", "oracle", "explorer", "designer", "fixer"}
-        for variant, image in self.opencode_images():
+    def test_opencode_runtime_plugins_and_agents(self):
+        omo = json.loads((PROFILES.parent / "mixins/omo/files/oh-my-opencode-slim.json").read_text())
+        preset = omo["presets"][omo["preset"]]
+        builtins = {"explore", "general"}
+        for variant, image in self.images.items():
+            if not (variant.startswith('opencode') or variant == 'omo-pocock'):
+                continue
             with self.subTest(profile=variant):
                 agent = "orchestrator" if variant == "omo-pocock" else "build"
                 result = json.loads(self.guest(image, f"""
                     git init -q /workspace
+                    cd /workspace
                     # Start the real runtime but stop before inference at model selection.
                     status=0
                     timeout 30 /opt/isoai/runtime/launch-opencode run \
@@ -211,20 +216,28 @@ JS
                         const fs = require("node:fs");
                         console.log(JSON.stringify({{
                             agents: JSON.parse(fs.readFileSync("/tmp/agents.json", "utf8")),
-                            plugins: fs.readFileSync("/tmp/plugins.txt", "utf8"),
-                            model: JSON.parse(fs.readFileSync(process.env.HOME + "/.config/opencode/opencode.json", "utf8")).model
+                            plugins: fs.readFileSync("/tmp/plugins.txt", "utf8")
                         }}));
                     '
                 """))
                 agents = {agent["id"]: agent for agent in result["agents"]}
+                self.assertIn("@slkiser/opencode-quota", result["plugins"])
                 if variant == "omo-pocock":
-                    self.assertTrue(expected_agents <= agents.keys())
+                    self.assertTrue(builtins.isdisjoint(agents))
                     self.assertIn("oh-my-opencode-slim", result["plugins"])
-                    provider, model = result["model"].split("/", 1)
-                    for name in expected_agents:
-                        self.assertEqual(agents[name]["model"], {"providerID": provider, "id": model})
+                    for name in ("orchestrator", "oracle", "explorer", "designer", "fixer"):
+                        model = agents[name]["model"]
+                        self.assertEqual(f"{model['providerID']}/{model['id']}", preset[name]["model"])
+                    for action in ("edit", "subagent"):
+                        self.assertIn({"action": action, "resource": "*", "effect": "deny"},
+                                      agents["fast-generic"]["permissions"])
+                    for server in ("gh_grep", "context7", "codegraph"):
+                        self.assertIn({"action": f"{server}_*", "resource": "*", "effect": "allow"},
+                                      agents["explorer"]["permissions"])
                 else:
-                    self.assertTrue(expected_agents.isdisjoint(agents))
+                    self.assertTrue(builtins <= agents.keys())
+                    self.assertTrue(set(preset).isdisjoint(agents))
+                    self.assertNotIn("fast-generic", agents)
                     self.assertNotIn("oh-my-opencode-slim", result["plugins"])
 
     def test_project_node_does_not_replace_tooling_node(self):

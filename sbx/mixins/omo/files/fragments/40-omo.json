@@ -1,3 +1,11 @@
 {
-  "plugins": ["/opt/isoai/mixins/omo/oh-my-opencode-slim"]
+  "plugins": ["/opt/isoai/mixins/omo/oh-my-opencode-slim"],
+  "agents": {
+    "fast-generic": {
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" }
+      ]
+    }
+  }
 }

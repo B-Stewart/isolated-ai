@@ -249,19 +249,26 @@ class SandboxConfigTests(unittest.TestCase):
                 servers = config.get("mcp", {}).get("servers", {})
                 self.assertEqual(set(servers), {"context7", "codegraph"})
                 self.assertTrue(config.get("skills"))
-                plugins = config.get("plugins", [])
-                has_omo = any("oh-my-opencode-slim" in plugin for plugin in plugins)
-                self.assertEqual(has_omo, variant == "omo-pocock")
+                plugins = [Path(plugin).name for plugin in config["plugins"]]
+                expected = ["opencode-quota"]
+                if variant == "omo-pocock":
+                    expected.append("oh-my-opencode-slim")
+                self.assertEqual(plugins, expected)
+                self.assertEqual("fast-generic" in config.get("agents", {}), variant == "omo-pocock")
 
     def test_omo_models_use_the_workloads_configured_provider(self):
         workload = json.loads((WORKLOADS / "opencode/files/fragments/10-opencode.json").read_text())
         self.assertTrue(workload["model"].startswith("openai/"))
         omo = json.loads((MIXINS / "omo/files/oh-my-opencode-slim.json").read_text())
-        self.assertEqual(set(omo["agents"]), {
-            "orchestrator", "oracle", "explorer", "designer", "fixer", "observer", "council", "councillor",
-        })
-        for agent in omo["agents"].values():
-            self.assertEqual(agent["model"], workload["model"])
+        self.assertIn(omo["preset"], omo["presets"])
+        for name, preset in omo["presets"].items():
+            with self.subTest(preset=name):
+                for agent in ("orchestrator", "oracle", "explorer", "designer", "fixer", "council"):
+                    self.assertTrue(preset[agent]["model"].startswith("openai/"))
+                self.assertIn("gh_grep", preset["explorer"]["mcps"])
+        caps = load_yaml(MIXINS / "omo/omo.yaml")["capabilities"]
+        policy, = [cap["config"] for cap in caps if cap["type"] == "com.docker.sandbox/network-policy@1"]
+        self.assertIn("mcp.grep.app:443", policy["runtime"]["allow"])
 
     def test_experiment_shell_scripts_parse(self):
         paths = [*SBX.rglob("*.sh"), SBX / "base/bash-env", WORKLOADS / "opencode/files/launch-opencode", SBX / "base/launch-with-skills"]

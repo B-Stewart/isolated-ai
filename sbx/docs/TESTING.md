@@ -61,6 +61,11 @@ and separate clones for the plain and OMO profiles.
   generated JSON would miss fields silently dropped by OpenCode.
 - [ ] In the OMO guest, confirm those same integrations remain present and only
   this composition includes OMO's plugin, package, and sidecar configuration.
+- [ ] In both guests, confirm `opencode plugin list` includes `@slkiser/opencode-quota`
+  after initialization. Open `/quota` and check provider reporting with SBX OAuth.
+- [ ] Plain OpenCode retains `explore` and `general`. OMO replaces them with its
+  specialists. Check `fast-generic` denies `edit` and `subagent`. Confirm `gh_grep`
+  connects in OMO and Explorer can search for a public example.
 - [ ] Inspect the launcher's `plugin list` and `debug agents` after runtime
   initialization. OMO must register orchestrator, oracle, explorer, designer,
   and fixer with the intended models; a parsed plugin path alone is insufficient.

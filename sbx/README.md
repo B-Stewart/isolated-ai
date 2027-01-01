@@ -15,7 +15,7 @@ directly without the launcher, use [local source testing](#local-source-testing-
 agent-neutral base image
   Linux essentials, Git/SSH, GitHub CLI, Bun, mise, default tooling Node, Chromium
   |
-  +-- OpenCode workload: installs and launches OpenCode
+  +-- OpenCode workload: installs and launches OpenCode with Quota
         +-- Context7 MCP mixin
         +-- CodeGraph MCP mixin
         +-- selected skills mixin
@@ -112,6 +112,7 @@ the major-version rule applies to the CLI that restores it.
 | --- | --- |
 | Bun, mise, Node, GitHub CLI | [Base selectors](base/versions.env) |
 | OpenCode | [`opencode_major` workload argument](workloads/opencode/opencode.yaml) |
+| OpenCode Quota | [OpenCode installer](workloads/opencode/install.sh) (`@slkiser/opencode-quota@6`) |
 | Codex CLI and Claude Code | [Codex installer](workloads/codex/install.sh), [Claude installer](workloads/claude/install.sh) |
 | Context7 and CodeGraph | [Context7 installer](mixins/mcp-context7/install.sh), [CodeGraph installer](mixins/mcp-codegraph/install.sh) |
 | Browser CLI and OMO | [Browser installer](mixins/browser/install.sh), [OMO installer](mixins/omo/install.sh) |
@@ -161,13 +162,28 @@ conflicting definition. To replace a setting, edit the fragment that owns it.
 When selected, OMO's kit-owned sidecar settings are copied into the guest home
 by the launcher, rather than overlaying root-owned files onto that home.
 
+All OpenCode profiles load Quota from the workload's installed package directory.
+OpenCode 2.7 resolves its server and TUI exports without a first-run npm download.
+Use `/quota` in the guest. Existing snapshots need a new or recreated sandbox.
+
 OMO's plugin path is `/opt/isoai/mixins/omo/oh-my-opencode-slim`. Its two tiny
-entry files re-export the installed package's v2 server and TUI entries. Pinned
+entry files re-export the installed package's v2 server and TUI entries. Older
 OpenCode v2.1.3 discovers local `server.js`/`tui.js` files rather than resolving
 this package's export map. The earlier `file:/.../vendor/node_modules/...` entry
 was treated as an npm target and failed while installing the root-owned package.
 Keep the adapter path absolute; configuration parsing alone does not establish
 plugin loading. Recheck this compatibility adapter when updating OpenCode/OMO.
+
+In `omo-pocock`, Slim removes undeclared OpenCode `explore` and `general`
+agents at runtime. Leave those IDs out of the workload so plain profiles retain
+both. The OMO [fragment](mixins/omo/files/fragments/40-omo.json) denies edits
+and delegation for `fast-generic`; Slim 3.0.11 rejects the former `permission`
+field in its sidecar.
+
+Explorer handles research (formerly `librarian`) in both OMO presets. It has
+guest CodeGraph, Context7 and Slim's `gh_grep` for public GitHub examples.
+Only the OMO mixin adds `mcp.grep.app:443` to the runtime allowlist. Queries go
+to grep.app, so use public search terms and keep private code in local searches.
 
 OpenCode launches local MCP commands inside the guest, using native v2
 `mcp.servers` configuration. Skills are kit-owned guest files selected through
@@ -448,13 +464,11 @@ For OMO, repeat with a separate clone, `profiles/omo-pocock.yaml`, and
 Linux-host paths; Windows-native SBX is a separate test environment and needs
 Windows-visible paths.
 
-The workload and all OMO built-in agent model defaults explicitly select
-`openai/gpt-6-astra-ultrafast`. Confirm this model is offered by the signed-in
-subscription before inference. Settings live in `workloads/opencode/files/fragments/10-opencode.json`
-and `mixins/omo/files/oh-my-opencode-slim.json`. Change them together before
-building if you want a different model. Other providers also need matching
-authentication/network setup. These defaults do not add council members or
-enable optional agents. Verify the plugin's effective models and any project
+The workload selects `openai/gpt-6.3-astra` in `workloads/opencode/files/fragments/10-opencode.json`.
+OMO selects per-agent models from the active `oai-fast` preset in
+`mixins/omo/files/oh-my-opencode-slim.json`. Confirm the models are offered by
+the signed-in subscription before inference. Other providers also need matching
+authentication/network setup. Verify the plugin's effective models and any project
 overrides before delegation; requests consume the account's subscription allowance.
 
 ### OpenAI subscription sign-in
@@ -590,6 +604,13 @@ name for rebuilt kits, or deliberately remove and recreate the old environment.
 
 ## Verification
 
+Quota and OMO check (2026-12-31): both changed kits built through the v3 YAML
+frontend. Docker smoke tests with OpenCode 2.7.0, Quota 6.7.1 and Slim 3.0.11
+passed for plugin registration, agent permissions, configuration and synthetic
+OAuth import. In a separate networked Docker check, `gh_grep`, Context7 and
+CodeGraph connected. The SBX CLI was unavailable; check `/quota` with host OAuth
+and public search through SBX's network policy in a fresh guest.
+
 Offline structure checks use the existing PyYAML dependency. In an isolated
 temporary environment, for example:
 
@@ -631,12 +652,12 @@ repeat-launch idempotence in both compositions, and rejection of unmanaged token
 Credential exports in these tests contain synthetic sentinels only.
 The runtime-registration check starts a session with an intentionally unavailable
 model and networking disabled. It requires failure at model selection rather
-than missing-agent lookup, then verifies OMO's five enabled agents and their
-configured models, plus their absence from the plain composition. It does not
-test TUI rendering or actual delegation.
+than missing-agent lookup, then verifies Quota in every OpenCode profile and
+checks OMO registration, preset models and permissions in `omo-pocock`.
+It does not test TUI rendering or actual delegation.
 It removes its temporary images afterward. It requires Docker and the local
 kit tags; it neither downloads missing images nor proves SBX composition,
-network policy, MCP connectivity, or plugin loading.
+network policy, MCP connectivity, or provider quota reporting.
 
 Build the affected images/kits, then validate actual SBX plans and launches on a
 supported host. Check tool versions, MCP connections, skill discovery, browser

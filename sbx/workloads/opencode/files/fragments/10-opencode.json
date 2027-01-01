@@ -1,4 +1,5 @@
 {
   "model": "openai/gpt-6.3-astra",
+  "plugins": ["/opt/isoai/opencode/vendor/node_modules/@slkiser/opencode-quota"],
   "update": "disable"
 }

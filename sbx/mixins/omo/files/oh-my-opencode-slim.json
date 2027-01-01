@@ -3,10 +3,6 @@
   "multiplexer": {
     "type": "none"
   },
-  "disabled_mcps": [
-    "context7",
-    "gh_grep"
-  ],
   "showStartupToast": false,
   "preset": "oai-fast",
   "presets": {
@@ -36,21 +32,14 @@
           "codegraph"
         ]
       },
-      "librarian": {
-        "model": "openai/gpt-6-luna",
-        "variant": "low",
-        "skills": [],
-        "mcps": [
-          "context7",
-          "gh_grep"
-        ]
-      },
       "explorer": {
         "model": "openai/gpt-6-luna",
         "variant": "low",
         "skills": [],
         "mcps": [
-          "codegraph"
+          "codegraph",
+          "context7",
+          "gh_grep"
         ]
       },
       "designer": {
@@ -107,21 +96,14 @@
           "codegraph"
         ]
       },
-      "librarian": {
-        "model": "openai/gpt-6-luna-fast",
-        "variant": "low",
-        "skills": [],
-        "mcps": [
-          "context7",
-          "gh_grep"
-        ]
-      },
       "explorer": {
         "model": "openai/gpt-6-luna-fast",
         "variant": "low",
         "skills": [],
         "mcps": [
-          "codegraph"
+          "codegraph",
+          "context7",
+          "gh_grep"
         ]
       },
       "designer": {
@@ -181,10 +163,6 @@
       "description": "Runs routine checks and explicitly requested git commit or push tasks without editing source code.",
       "prompt": "You are a fast execution agent for routine command work. Run the requested commands, inspect their results, and report concise outcomes. For commits or pushes, first inspect git status, diff, and recent log. Stage only intended files, avoid secrets, and follow the repository's commit-message style. Never amend, rebase, reset --hard, clean, force-push, delete branches, or perform other destructive history operations unless the user explicitly requests that action. Do not edit source code or make design decisions.",
       "orchestratorPrompt": "@fast-generic\n- Delegate routine lint, typecheck, test, build, and git inspection tasks; delegate ordinary commits or pushes when requested. Do not delegate code edits, architecture, debugging strategy, documentation research, or destructive git operations.",
-      "permission": {
-        "edit": "deny",
-        "task": "deny"
-      },
       "skills": [],
       "mcps": []
     }

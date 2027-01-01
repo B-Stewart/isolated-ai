@@ -11,7 +11,7 @@ The image ships:
 | Claude Code | `claude` | Coding agent | Anthropic's CLI |
 | OpenCode v2 | `opencode` | Coding agent | Installed from `@opencode/cli@2` (the older `opencode-ai` package installs v1) |
 | oh-my-opencode-slim | `oh-my-opencode-slim` | OpenCode plugin + agents | Slimmed agent-orchestration plugin for OpenCode (Orchestrator, Explorer, Oracle, Librarian, Designer, Fixer subagents) ([alvinunreal/oh-my-opencode-slim](https://github.com/alvinunreal/oh-my-opencode-slim)). Baked in but **not auto-enabled** — install presets per host with `oh-my-opencode-slim install`. |
-| OpenCode Quota | `opencode-quota` | OpenCode plugin + CLI | Provider quota, token usage, and cost reporting ([slkiser/opencode-quota](https://github.com/slkiser/opencode-quota)). Baked in but **not auto-enabled** — enable once per host as described below. |
+| OpenCode Quota | `opencode-quota` | OpenCode plugin + CLI | Provider quota, token usage, and cost reporting ([slkiser/opencode-quota](https://github.com/slkiser/opencode-quota)). Enable once per host for Docker and Dev Containers. All SBX OpenCode profiles enable the plugin automatically. |
 | context7 | `context7-mcp` | MCP | Up-to-date library docs (Upstash) |
 | Figma (Framelink) | `figma-developer-mcp` | MCP | Public Figma REST API; requires a personal access token |
 | Firebase | `firebase` | CLI | Firebase CLI (`firebase-tools`) for project deploys, auth, and emulator workflows |
@@ -103,7 +103,7 @@ docker run -it --rm \
 
 `-it` because the installer prompts for model assignments per agent role. Re-run the same command later to change assignments or pick up new presets after a base-image rebuild.
 
-**Enable OpenCode Quota.** After rebuilding the base image with Quota included, run this once to add the plugin to your shared OpenCode configuration, preserving existing plugins:
+**Enable OpenCode Quota.** Docker and Dev Containers share the host OpenCode configuration. If it doesn't already list `@slkiser/opencode-quota@6`, run this once after rebuilding the base image. [SBX OpenCode profiles](sbx/README.md#guest-local-configuration) skip this step.
 
 ```bash
 docker run --rm \
